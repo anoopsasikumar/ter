@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 3: Version Control with Git & GitHub</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-section { padding:0.55rem 1.25rem 0.2rem; font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.35); font-weight:700; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.44rem 1.25rem; cursor:pointer;
+    font-size:0.83rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:21px; height:21px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.66rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  .conflict-block { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .conflict-block .marker { color:var(--purple); font-weight:700; }
+  .conflict-block .yours { background:#dafbe1; display:block; padding:0.1rem 0.4rem; }
+  .conflict-block .theirs { background:#ffeef0; display:block; padding:0.1rem 0.4rem; }
+
+  .md-preview { display:flex; gap:1rem; margin:1rem 0; }
+  .md-preview > div { flex:1; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .md-preview-label { padding:0.4rem 0.8rem; font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; }
+  .md-raw .md-preview-label { background:var(--code-bg); color:var(--code-text); }
+  .md-rendered .md-preview-label { background:var(--accent-light); color:var(--accent); }
+  .md-raw pre { padding:0.8rem; font-family:var(--font-code); font-size:0.82rem; line-height:1.7; background:var(--code-bg); color:var(--code-text); margin:0; white-space:pre-wrap; }
+  .md-rendered-body { padding:0.8rem; font-size:0.88rem; background:var(--surface); }
+  .md-rendered-body h1 { font-size:1.3rem; border-bottom:1px solid var(--border); padding-bottom:0.3rem; margin-bottom:0.5rem; }
+  .md-rendered-body h2 { font-size:1.1rem; margin:0.6rem 0 0.3rem; }
+  .md-rendered-body ul { margin:0.3rem 0 0.3rem 1.2rem; }
+  .md-rendered-body em { font-style:italic; }
+  .md-rendered-body strong { font-weight:700; }
+  .md-rendered-body code { font-size:0.82em; }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+    .md-preview{flex-direction:column}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-02-command-line-basics.html" title="Chapter 2: Command Line Basics">← Prev</a>
+  <span class="book-nav-title">Chapter 3 of 11: Version Control with Git & GitHub</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-04-using-apis.html" title="Chapter 4: Using APIs">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 3</div>
+    <h1>Version Control with Git & GitHub</h1>
+    <p>Never lose work, never lose track of who changed what</p>
+  </div>
+  <div class="nav-section">Foundations</div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> The Problem</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> What is Git?</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> Git ≠ GitHub</a>
+  <div class="nav-section">Getting Started</div>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Setting Up</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> Your First Repo</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> The Core Loop</a>
+  <div class="nav-section">Essential Skills</div>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> History & Undo</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> Branching</a>
+  <a class="nav-item" onclick="goTo(8)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">9</span></span> Merge Conflicts</a>
+  <div class="nav-section">Collaboration</div>
+  <a class="nav-item" onclick="goTo(9)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">10</span></span> Pull Requests</a>
+  <a class="nav-item" onclick="goTo(10)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">11</span></span> The GitHub Interface</a>
+  <a class="nav-item" onclick="goTo(11)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">12</span></span> Forking</a>
+  <div class="nav-section">Tools & Reference</div>
+  <a class="nav-item" onclick="goTo(12)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">13</span></span> Writing Markdown</a>
+  <a class="nav-item" onclick="goTo(13)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">14</span></span> GitHub Desktop</a>
+  <a class="nav-item" onclick="goTo(14)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">15</span></span> Troubleshooting</a>
+  <a class="nav-item" onclick="goTo(15)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">16</span></span> Researcher's Toolkit</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1: THE PROBLEM -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 3 · Section 1</div>
+  <h2>The Problem</h2>
+  <p class="section-subtitle">The habit you already have, and why it eventually breaks.</p>
+
+  <h3>A story you've probably lived</h3>
+  <p>You're writing a research paper. You start with a file called <code>paper.docx</code>. A week later, you make big changes, so you save a copy first — just in case. Now you have:</p>
+  <div class="file-tree">
+    <span class="file">paper.docx</span><br>
+    <span class="file">paper_v2.docx</span><br>
+    <span class="file">paper_v2_revised.docx</span><br>
+    <span class="file">paper_FINAL.docx</span><br>
+    <span class="file">paper_FINAL_v2.docx</span><br>
+    <span class="file">paper_FINAL_REAL_USE_THIS.docx</span>
+  </div>
+  <p>Sound familiar? This is the <strong>version control problem</strong>, and if Chapter 1's Tuesday-night scene felt familiar, this filename pattern is usually how it starts. You want to keep track of changes, but doing it manually gets messy, fast.</p>
+
+  <p>It gets worse when you add other people. If you and a colleague both edit the same paper at the same time, whose changes survive? You end up emailing files back and forth with names like <code>paper_anoop_edits.docx</code> and <code>paper_ravi_comments.docx</code>, then manually combining them.</p>
+
+  <h3>What if your computer could handle all of this?</h3>
+  <p>Imagine a system that could:</p>
+  <p>✦ <strong>Remember every version</strong> of your work, automatically — without you renaming files.<br>
+     ✦ <strong>Let you travel back in time</strong> to any previous version, whenever you want.<br>
+     ✦ <strong>Let multiple people work on the same project</strong> without overwriting each other's changes.<br>
+     ✦ <strong>Keep a clear record</strong> of who changed what, when, and why.</p>
+
+  <p>That system exists. It's called <strong>Git</strong>. And the website that makes it easy to share and collaborate is called <strong>GitHub</strong>.</p>
+
+  <p>This chapter will teach you both, step by step. As with Chapter 2, everything here runs through the terminal — so make sure <code>cd</code>, <code>ls</code>, and <code>pwd</code> feel at least somewhat familiar before continuing.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What is the core problem that Git solves?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Making your computer faster</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Keeping track of changes to your files over time</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Designing websites</div>
+    </div>
+    <div class="kc-explanation">That's right. Git's entire purpose is to track how your files change over time — so you never need to create "FINAL_v2_REAL" copies again.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: What is Git? →</button>
+  </div>
+</div>
+
+<!-- SECTION 2: WHAT IS GIT -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 3 · Section 2</div>
+  <h2>What is Git?</h2>
+  <p class="section-subtitle">A tool that lives on your computer and remembers every version of your work.</p>
+
+  <h3>Git takes snapshots</h3>
+  <p>Think of Git like a camera for your project folder. Every time you tell it to, Git takes a <strong>snapshot</strong> — a frozen picture of all your files at that exact moment. These snapshots are called <strong>commits</strong>.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Imagine you're painting on a canvas. Every hour, someone takes a photograph of your canvas. At the end of the day, you have 8 photographs showing exactly how the painting evolved. If you make a mistake at hour 6, you can look at the photo from hour 5 and go back to that version.</p>
+    <p>Git does exactly this — but for files on your computer.</p>
+  </div>
+
+  <h3>Key terms (just three, for now)</h3>
+  <p><strong>Repository (repo)</strong> — A project folder that Git is watching. It's just a normal folder on your computer, but with a hidden <code>.git</code> folder inside that stores all the snapshots. You won't need to touch this hidden folder — Git manages it for you.</p>
+  <p><strong>Commit</strong> — One snapshot. Every commit has a short message describing what changed, like "Added introduction section" or "Fixed the table on page 3." This is like a diary entry for your project.</p>
+  <p><strong>History</strong> — The chain of all your commits, in order. You can scroll back through this history at any time to see exactly how your project evolved.</p>
+
+  <h3>The three zones</h3>
+  <p>When you work with Git, your files move through three zones. Don't worry about memorising this — it will become second nature — but here's the big picture:</p>
+
+  <div class="flow">
+    <div class="flow-box"><strong>Working Directory</strong><small>Your actual files.<br>Edit them as usual.</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box highlight"><strong>Staging Area</strong><small>Files you've selected<br>for the next snapshot.</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>Repository</strong><small>The permanent<br>snapshot storage.</small></div>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Think of packing a suitcase. Your <strong>wardrobe</strong> (working directory) has all your clothes. You pick some and lay them on the <strong>bed</strong> (staging area) — these are the ones you intend to pack. When you're happy with the selection, you zip the <strong>suitcase</strong> shut (commit). Now those clothes are locked in.</p>
+    <p>You don't have to pack everything. You choose what goes into each suitcase.</p>
+  </div>
+
+  <h3>Git lives on YOUR computer</h3>
+  <p>This is important: Git does <em>not</em> require the internet. It runs entirely on your own machine. You could use Git on an aeroplane with no Wi-Fi. The snapshots, the history — everything is stored in that hidden <code>.git</code> folder right inside your project.</p>
+
+  <p>So where does GitHub fit in? That's the next section.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What is a "commit" in Git?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">A promise to finish your project</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">A file you upload to the internet</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">A snapshot of your files at a specific moment, with a short description</div>
+    </div>
+    <div class="kc-explanation">Exactly. A commit is a saved snapshot of your project at one point in time, along with a message describing what changed.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: Git ≠ GitHub →</button>
+  </div>
+</div>
+
+<!-- SECTION 3: GIT != GITHUB -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 3 · Section 3</div>
+  <h2>Git ≠ GitHub</h2>
+  <p class="section-subtitle">They have similar names, but they do different things. Let's clear this up.</p>
+
+  <h3>Git is the tool. GitHub is the website.</h3>
+  <p><strong>Git</strong> is software that runs on your computer. It tracks changes, stores snapshots, and manages your project's history. You interact with it by typing commands.</p>
+  <p><strong>GitHub</strong> is a website (<a href="https://github.com" target="_blank">github.com</a>) where you can upload your Git projects so they live online. Think of it as cloud storage that understands Git.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p><strong>Git</strong> is like a diary you write in every day. <strong>GitHub</strong> is like a library where you can place a copy of your diary so others can read it, suggest edits, or write alongside you.</p>
+    <p>You don't <em>need</em> the library to keep a diary — but the library makes sharing and collaborating much easier.</p>
+  </div>
+
+  <h3>Why should a researcher use GitHub?</h3>
+  <p><strong>Backup.</strong> If your laptop dies, your project still lives safely on GitHub.</p>
+  <p><strong>Collaboration.</strong> Your co-authors can see exactly what you changed, when, and why — without emailing files back and forth. Multiple people can work on the same project without stepping on each other's toes.</p>
+  <p><strong>Transparency.</strong> Increasingly, journals and funding bodies ask researchers to share code and data. A GitHub link is the standard way to do this.</p>
+  <p><strong>Portfolio.</strong> Your GitHub profile becomes a visible record of your work. Anyone can see what you've built.</p>
+
+  <h3>The relationship, visually</h3>
+  <div class="flow">
+    <div class="flow-box"><strong>Your Computer</strong><small>Git tracks changes<br>here, locally.</small></div>
+    <div class="flow-arrow">⇄</div>
+    <div class="flow-box highlight"><strong>GitHub (cloud)</strong><small>A copy of your project<br>stored online.</small></div>
+  </div>
+  <p>You work on your computer as usual. Whenever you want, you <strong>push</strong> your snapshots up to GitHub (upload), or <strong>pull</strong> the latest changes down from GitHub (download). We'll learn both commands soon.</p>
+
+  <div class="note">
+    <div class="note-label">Good to know</div>
+    <p>GitHub isn't the only website for hosting Git projects. GitLab and Bitbucket are alternatives. But GitHub is the most widely used, especially in academia and open-source communities, so that's what we'll focus on.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Which statement is correct?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Git and GitHub are the same thing</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Git runs on your computer; GitHub is a website that stores your project online</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">You must have GitHub to use Git</div>
+    </div>
+    <div class="kc-explanation">Git is the tool on your machine. GitHub is a website for storing and sharing Git projects. You can use Git without GitHub — but using them together is where the real power lies.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Setting Up →</button>
+  </div>
+</div>
+
+<!-- SECTION 4: SETTING UP -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 3 · Section 4</div>
+  <h2>Setting Up</h2>
+  <p class="section-subtitle">Let's install Git, create a GitHub account, and get everything ready. This only takes a few minutes.</p>
+
+  <h3>Step 1: Install Git on your computer</h3>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🪟 Windows<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Go to <a href="https://git-scm.com/download/win" target="_blank">git-scm.com/download/win</a>. The download should start automatically. Run the installer and accept all the default options — they work well for beginners.</p>
+      <p>Once installed, open the <strong>Start Menu</strong>, search for <strong>"Git Bash"</strong>, and open it. This gives you the same style of terminal window we used throughout Chapter 2.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🍎 macOS<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Open the <strong>Terminal</strong> app (find it in Applications → Utilities, or search with Spotlight). Type <code>git --version</code> and press Enter.</p>
+      <p>If Git is already installed, you'll see a version number. If not, your Mac will offer to install the "Command Line Developer Tools" — say yes, wait for it to finish, and you're done.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🐧 Linux<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Open your terminal and type:</p>
+      <p><strong>Ubuntu/Debian:</strong> <code>sudo apt install git</code></p>
+      <p><strong>Fedora:</strong> <code>sudo dnf install git</code></p>
+    </div>
+  </div>
+
+  <h3>Step 2: Verify it worked</h3>
+  <p>Open your terminal (Git Bash on Windows, Terminal on Mac/Linux) and type:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git --version</span><br>
+      <span class="output">git version 2.43.0</span> <span class="comment"># Your number may differ — that's fine</span>
+    </div>
+  </div>
+  <p>If you see a version number, Git is ready. If you see an error, revisit the installation steps above.</p>
+
+  <h3>Step 3: Create a GitHub account</h3>
+  <p>Go to <a href="https://github.com/join" target="_blank">github.com/join</a> and sign up with your email. Choose a username that's professional — your colleagues may see this. A free account is all you need.</p>
+
+  <h3>Step 4: Tell Git who you are</h3>
+  <p>Git attaches your name and email to every snapshot you make, so your collaborators know who made each change. Run these two commands in your terminal (replace with your actual name and email):</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — run these once</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git config</span> <span class="flag">--global</span> <span class="cmd">user.name</span> <span class="string">"Your Name"</span><br>
+      <span class="prompt">$</span> <span class="cmd">git config</span> <span class="flag">--global</span> <span class="cmd">user.email</span> <span class="string">"your.email@example.com"</span>
+    </div>
+  </div>
+  <div class="note">
+    <div class="note-label">What does this mean?</div>
+    <p><code>git config</code> is a command that changes Git's settings. The <code>--global</code> part means "apply this to every project on my computer." You only need to do this once.</p>
+  </div>
+
+  <h3>Step 5: Set up authentication</h3>
+  <p>When you try to upload (push) your work to GitHub, it needs to verify you are who you say you are. This is <strong>authentication</strong>. Without this step, your first <code>git push</code> will fail with a confusing error — this is the single most common place first-time Git users get stuck.</p>
+  <p>GitHub no longer accepts your account password for Git operations. The easiest method for beginners is a <strong>Personal Access Token (PAT)</strong>:</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Go to GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)</strong><br>Or visit: <a href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Click "Generate new token (classic)"</strong><br>Give it a name like "My laptop". Under <strong>scopes</strong>, check the box for <code>repo</code> (full access to your repositories). Set an expiration (90 days is fine to start).</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>Copy the token immediately</strong><br>It looks like <code>ghp_xxxxxxxxxxxx</code>. You won't be able to see it again. Save it somewhere safe (a password manager is ideal).</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Use it when prompted</strong><br>The next time Git asks for your password during a <code>git push</code>, paste this token instead of your GitHub password.</div></div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">Important</div>
+    <p>GitHub no longer accepts your regular password for Git operations. You <em>must</em> use a token or SSH key. The token method above is the simplest way to get started.</p>
+  </div>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🔐 Alternative: SSH keys (more advanced, more convenient long-term)<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>SSH keys let Git authenticate automatically without pasting a token each time. Think of it as giving GitHub a copy of your house key so it recognises your computer on sight.</p>
+      <div class="terminal">
+        <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+        <div class="terminal-body">
+          <span class="comment"># Generate a key pair</span><br>
+          <span class="prompt">$</span> <span class="cmd">ssh-keygen</span> <span class="flag">-t ed25519</span> <span class="flag">-C</span> <span class="string">"your.email@example.com"</span><br>
+          <span class="comment"># Press Enter for all prompts (default location, no passphrase for simplicity)</span><br><br>
+          <span class="comment"># Copy the public key</span><br>
+          <span class="prompt">$</span> <span class="cmd">cat ~/.ssh/id_ed25519.pub</span><br>
+          <span class="comment"># Copy the output</span>
+        </div>
+      </div>
+      <p>Then go to GitHub → Settings → SSH and GPG keys → New SSH key. Paste the key and save. When cloning repos, use the SSH URL (starts with <code>git@github.com:</code>) instead of HTTPS.</p>
+    </div>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: Your First Repo →</button>
+  </div>
+</div>
+
+<!-- SECTION 5: YOUR FIRST REPO -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 3 · Section 5</div>
+  <h2>Your First Repository</h2>
+  <p class="section-subtitle">Let's create a project on GitHub and bring it to your computer.</p>
+
+  <h3>What's a repository again?</h3>
+  <p>A <strong>repository</strong> (or <strong>repo</strong> for short) is simply a folder that Git is tracking. It contains your project files plus the hidden history of all changes. You can have many repositories on your computer — one per project.</p>
+
+  <h3>Create a repo on GitHub</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Log in to GitHub</strong><br>Go to <a href="https://github.com" target="_blank">github.com</a> and sign in.</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Click the "+" icon</strong><br>In the top-right corner, click the <strong>+</strong> button and choose <strong>"New repository."</strong></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>Fill in the details</strong><br><strong>Repository name:</strong> Pick something short and descriptive, like <code>my-first-repo</code>. No spaces — use hyphens instead.<br>
+      <strong>Description:</strong> Optional, but helpful.<br>
+      <strong>Public or Private:</strong> <em>Public</em> means anyone can see it. <em>Private</em> means only you (and people you invite) can. Choose Public for practice.<br>
+      <strong>Add a README file:</strong> Check this box ✅ — it creates a starter file automatically.</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Click "Create repository"</strong><br>Done! You now have a project living on GitHub.</div></div>
+  </div>
+
+  <h3>Clone it to your computer</h3>
+  <p><strong>Cloning</strong> means downloading a copy of the repository to your computer, with the full history attached. It's not just a download — it's a linked copy. Changes you make locally can be sent back up to GitHub.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Get the URL</strong><br>On your repo's GitHub page, click the green <strong>"Code"</strong> button. Copy the URL that appears (it looks like <code>https://github.com/your-username/my-first-repo.git</code>).</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Open your terminal and navigate to where you want the project</strong><br>Using the <code>cd</code> command from Chapter 2, for example to put it on your Desktop:</div></div>
+  </div>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cd Desktop</span>          <span class="comment"># "cd" means "change directory" — it moves you into a folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">git clone</span> <span class="string">https://github.com/your-username/my-first-repo.git</span><br>
+      <span class="output">Cloning into 'my-first-repo'...</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd my-first-repo</span>  <span class="comment"># Now move into the new project folder</span>
+    </div>
+  </div>
+  <p>That's it. You now have a project folder on your computer that is linked to GitHub. Any changes you commit here can be pushed up to GitHub, and vice versa.</p>
+
+  <h3>What's inside?</h3>
+  <div class="file-tree">
+    <span class="folder">my-first-repo/</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span> <span class="desc">← The starter file GitHub created</span><br>
+    &nbsp;&nbsp;└── <span class="folder">.git/</span> <span class="desc">← Hidden folder where Git stores all the history (don't touch this)</span>
+  </div>
+  <p><code>README.md</code> is a text file written in a simple formatting language called Markdown. GitHub shows this file as the "front page" of your project. We'll talk more about it in Section 13.</p>
+
+  <h3>Alternative: start from a folder you already have</h3>
+  <p>Sometimes you already have files on your computer and want to start tracking them, rather than starting fresh on GitHub. This is just as common:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — start tracking an existing folder</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cd my-project-folder</span> <span class="comment"># Navigate to your existing folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">git init</span>              <span class="comment"># Tell Git: "start watching this folder"</span><br>
+      <span class="output">Initialized empty Git repository in /Users/anoop/my-project-folder/.git/</span>
+    </div>
+  </div>
+  <p>To connect it to GitHub, create an empty repo there (without the README this time), then:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — connect local repo to GitHub</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git remote add origin</span> <span class="string">https://github.com/your-username/my-project.git</span><br>
+      <span class="prompt">$</span> <span class="cmd">git push</span> <span class="flag">-u</span> <span class="cmd">origin main</span>
+    </div>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What does "cloning" a repository mean?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Creating a brand new, empty project</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Downloading a linked copy of a GitHub project to your computer</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Deleting a project from GitHub</div>
+    </div>
+    <div class="kc-explanation">Cloning downloads the entire project — including its full history — to your computer, and keeps the link to GitHub alive so you can push and pull changes later.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: The Core Loop →</button>
+  </div>
+</div>
+
+<!-- SECTION 6: THE CORE LOOP -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 3 · Section 6</div>
+  <h2>The Core Loop</h2>
+  <p class="section-subtitle">Four commands you'll use every day. This is the heart of Git.</p>
+
+  <p>Once you have a repository on your computer, your daily workflow is a simple loop of four actions. Let's walk through each one with a real example.</p>
+
+  <h3>The example: adding a file to your project</h3>
+  <p>Let's say you want to add a new file called <code>notes.txt</code> to your project. Here's exactly how that works:</p>
+
+  <h3>Step 1: Make your changes (just work normally)</h3>
+  <p>Create or edit files using any program you like — a text editor, Word, RStudio, whatever. Git doesn't care how you edit your files. For our example, let's create a simple text file using the terminal:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — create a new file</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">echo</span> <span class="string">"These are my research notes"</span> <span class="cmd">> notes.txt</span>
+    </div>
+  </div>
+  <p>This creates a file called <code>notes.txt</code> containing the text "These are my research notes." You could also just create this file manually — the command above is just one way.</p>
+
+  <h3>Step 2: Check what changed</h3>
+  <p>Before saving a snapshot, it's good practice to ask Git: "What's different since the last snapshot?"</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git status</span><br>
+      <span class="output">Untracked files:</span><br>
+      <span class="output">&nbsp;&nbsp;notes.txt</span><br><br>
+      <span class="output">nothing added to commit</span>
+    </div>
+  </div>
+  <p>Git is telling you: "I see a new file called <code>notes.txt</code>, but you haven't asked me to track it yet." The file is <strong>untracked</strong> — Git knows it exists but isn't watching it.</p>
+
+  <h3>Step 3: Stage your changes (<code>git add</code>)</h3>
+  <p>Now tell Git which files you want to include in your next snapshot. This is called <strong>staging</strong>.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git add notes.txt</span> <span class="comment"># Stage one specific file</span><br><br>
+      <span class="comment"># Or, to stage ALL changed files at once:</span><br>
+      <span class="prompt">$</span> <span class="cmd">git add .</span> <span class="comment"># The dot means "everything in this folder"</span>
+    </div>
+  </div>
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Staging is like putting items on the checkout counter at a shop. You're saying "I want these," but you haven't paid yet. The actual purchase is the next step (commit).</p>
+  </div>
+
+  <h3>Step 4: Commit — take the snapshot (<code>git commit</code>)</h3>
+  <p>Now save the snapshot with a short message describing what you did:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git commit</span> <span class="flag">-m</span> <span class="string">"Add research notes file"</span>
+    </div>
+  </div>
+  <p>The <code>-m</code> stands for "message." The text in quotes is your description. Write it as if you're completing the sentence: "This commit will…" → "Add research notes file."</p>
+  <div class="warning">
+    <div class="warning-label">Write good messages</div>
+    <p>Future-you will thank present-you for clear commit messages. <code>"fixed stuff"</code> is unhelpful. <code>"Fix the broken table in Section 3"</code> tells you exactly what changed and why.</p>
+  </div>
+
+  <h3>Step 5: Push to GitHub (<code>git push</code>)</h3>
+  <p>The snapshot is saved on your computer. Now upload it to GitHub so it's backed up and visible to collaborators:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git push</span>
+    </div>
+  </div>
+  <p>That's it. Go to your repository on GitHub in your browser — you'll see <code>notes.txt</code> is now there. This is also where your Personal Access Token from Section 4 gets used for the first time.</p>
+
+  <h3>The complete loop, summarised</h3>
+  <div class="flow">
+    <div class="flow-box"><strong>Edit files</strong><small>Work normally</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>git add</strong><small>Stage changes</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box highlight"><strong>git commit</strong><small>Save snapshot</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>git push</strong><small>Upload to GitHub</small></div>
+  </div>
+  <p>You will repeat this loop hundreds of times. <strong>edit → add → commit → push.</strong> That's 90% of using Git.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What is the correct order of the core Git commands?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">git commit → git push → git add</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">git push → git add → git commit</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">git add → git commit → git push</div>
+    </div>
+    <div class="kc-explanation">First you stage (add), then you snapshot (commit), then you upload (push). Staging lets you choose exactly what goes into each commit.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: History & Undo →</button>
+  </div>
+</div>
+
+<!-- SECTION 7: HISTORY & UNDO -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 3 · Section 7</div>
+  <h2>Viewing History & Undoing Mistakes</h2>
+  <p class="section-subtitle">How to see what you've done — and how to take it back when things go wrong.</p>
+
+  <h3>See your commit history</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git log</span> <span class="flag">--oneline</span><br>
+      <span class="output">a1b2c3d Add research notes file</span><br>
+      <span class="output">f4e5d6c Initial commit</span>
+    </div>
+  </div>
+  <p>Each line is a commit. The random-looking code on the left (<code>a1b2c3d</code>) is the commit's unique ID. <code>--oneline</code> keeps it compact — without it, you'll see full details.</p>
+
+  <h3>See what changed before committing</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git diff</span> <span class="comment"># Shows what changed in your files (before staging)</span>
+    </div>
+  </div>
+  <p>Lines added are shown in <span style="color:var(--accent)">green with a +</span>, lines removed in <span style="color:#f85149">red with a -</span>.</p>
+
+  <h3>Undoing mistakes</h3>
+  <p>Everyone makes mistakes. Here's how to undo them, from least to most dramatic:</p>
+
+  <h3>Undo 1: "I changed a file and want to go back to how it was"</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — discard changes to a file</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git checkout</span> <span class="flag">--</span> <span class="string">notes.txt</span> <span class="comment"># Revert file to last committed version</span>
+    </div>
+  </div>
+  <div class="warning">
+    <div class="warning-label">Careful</div>
+    <p>This permanently discards your uncommitted changes to that file. There's no "undo the undo." Only use this when you're sure.</p>
+  </div>
+
+  <h3>Undo 2: "I staged a file but don't want it in the next commit"</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — unstage a file</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git reset HEAD notes.txt</span> <span class="comment"># Removes from staging area. File unchanged.</span>
+    </div>
+  </div>
+  <p>This doesn't delete your changes — it just moves the file back from the staging area to your working directory.</p>
+
+  <h3>Undo 3: "I just committed but the message was wrong"</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — fix last commit message</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git commit</span> <span class="flag">--amend</span> <span class="flag">-m</span> <span class="string">"Better commit message"</span>
+    </div>
+  </div>
+
+  <h3>Undo 4: "I committed something I shouldn't have"</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — undo the last commit but keep the changes</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git reset</span> <span class="flag">--soft</span> <span class="cmd">HEAD~1</span> <span class="comment"># Undo last commit, keep files as they are</span>
+    </div>
+  </div>
+  <p><code>HEAD~1</code> means "one commit before the latest." Your files stay changed, but the commit is removed. You can now re-stage and re-commit correctly.</p>
+
+  <div class="note">
+    <div class="note-label">Golden rule</div>
+    <p>If you haven't pushed yet, undoing is easy and safe. Once you've pushed to GitHub, undoing is still possible but more involved — so review your commits before pushing.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: Branching →</button>
+  </div>
+</div>
+
+<!-- SECTION 8: BRANCHING -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 3 · Section 8</div>
+  <h2>Branching</h2>
+  <p class="section-subtitle">Work on new ideas without risking your stable project.</p>
+
+  <h3>The problem branching solves</h3>
+  <p>Imagine you have a working paper. It's in good shape. Now you want to try a completely different structure for Section 2 — but you're not sure it'll work. You don't want to mess up what you already have.</p>
+  <p>Without Git, you'd save a copy: <code>paper_experiment.docx</code>. With Git, you create a <strong>branch</strong>.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Think of a tree. The <strong>trunk</strong> is your main project — the stable, reliable version. A <strong>branch</strong> grows off to the side. You can experiment on the branch without affecting the trunk. If the experiment works, you graft the branch back into the trunk. If it doesn't, you cut the branch off, and the trunk is untouched.</p>
+  </div>
+
+  <h3>How it works</h3>
+  <p>Every Git project starts with one branch called <code>main</code> (some older projects call it <code>master</code>). This is your trunk. When you create a new branch, Git makes a parallel copy of your project where you can make changes independently.</p>
+
+  <h3>Try it: create a branch, make changes, merge back</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — create and switch to a new branch</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="comment"># Create a new branch AND switch to it</span><br>
+      <span class="prompt">$</span> <span class="cmd">git checkout</span> <span class="flag">-b</span> <span class="string">new-introduction</span><br>
+      <span class="output">Switched to a new branch 'new-introduction'</span>
+    </div>
+  </div>
+  <p>What just happened:</p>
+  <p>✦ <code>git checkout -b</code> means "create a new branch and switch to it."<br>
+     ✦ <code>new-introduction</code> is the name of the branch. Pick names that describe what you're working on.</p>
+  <p>Now, any changes you make and commit will only exist on this branch. Your <code>main</code> branch remains exactly as it was.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — work on the branch normally</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="comment"># Make some changes, then commit as usual</span><br>
+      <span class="prompt">$</span> <span class="cmd">echo</span> <span class="string">"A new introduction paragraph"</span> <span class="cmd">>> notes.txt</span><br>
+      <span class="prompt">$</span> <span class="cmd">git add .</span><br>
+      <span class="prompt">$</span> <span class="cmd">git commit</span> <span class="flag">-m</span> <span class="string">"Draft new introduction"</span>
+    </div>
+  </div>
+
+  <h3>Switch between branches</h3>
+  <p>You can jump back to <code>main</code> at any time. Your files will literally change in your folder to match that branch's version:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git checkout main</span> <span class="comment"># Go back to main — your experiment disappears (it's safe on its branch)</span><br>
+      <span class="prompt">$</span> <span class="cmd">git checkout new-introduction</span> <span class="comment"># Go back to the branch — your experiment reappears</span>
+    </div>
+  </div>
+
+  <h3>Merge: bring the branch back in</h3>
+  <p>Happy with the changes? Merge the branch into <code>main</code>:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — merge</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git checkout main</span> <span class="comment"># First, go to main</span><br>
+      <span class="prompt">$</span> <span class="cmd">git merge new-introduction</span> <span class="comment"># Then, pull the branch's changes into main</span>
+    </div>
+  </div>
+  <p>Your <code>main</code> branch now has all the changes from <code>new-introduction</code>. The branch served its purpose — you can delete it if you like:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — clean up</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git branch</span> <span class="flag">-d</span> <span class="string">new-introduction</span> <span class="comment"># Delete the branch (the changes are already in main)</span>
+    </div>
+  </div>
+
+  <h3>Why bother with branches?</h3>
+  <p>✦ <strong>Safety.</strong> Experiment freely without risking your working version.<br>
+     ✦ <strong>Collaboration.</strong> Each team member works on their own branch, then merges when ready.<br>
+     ✦ <strong>Clarity.</strong> You can see exactly which commits belong to which experiment.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What happens to your main branch when you make commits on a different branch?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">Nothing — main stays exactly as it was</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Main automatically gets the same changes</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Main is deleted</div>
+    </div>
+    <div class="kc-explanation">Branches are independent. Changes on one branch don't affect another until you explicitly merge them. That's the whole point — safe experimentation.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(8)">Next: Merge Conflicts →</button>
+  </div>
+</div>
+
+<!-- SECTION 9: MERGE CONFLICTS -->
+<div class="section" id="s8">
+  <div class="chapter-eyebrow">Chapter 3 · Section 9</div>
+  <h2>Merge Conflicts</h2>
+  <p class="section-subtitle">What happens when two people change the same line — and how to fix it.</p>
+
+  <h3>When do conflicts happen?</h3>
+  <p>A <strong>merge conflict</strong> happens when Git tries to merge two branches but finds that both changed the <strong>same line</strong> in the <strong>same file</strong>. Git doesn't know which version to keep, so it asks you to decide.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>You and a colleague both edit the opening sentence of a paper independently. When you combine both edits, there are two different opening sentences. Someone has to pick which one (or write a third).</p>
+  </div>
+
+  <h3>What it looks like</h3>
+  <p>When a conflict occurs, Git marks the problem area in your file:</p>
+  <div class="conflict-block">
+    <span class="marker">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</span><br>
+    <span class="yours">The fiscal policy analysis uses a Diebold-Yilmaz framework.</span><br>
+    <span class="marker">=======</span><br>
+    <span class="theirs">The fiscal policy analysis uses a wavelet-based approach.</span><br>
+    <span class="marker">&gt;&gt;&gt;&gt;&gt;&gt;&gt; new-introduction</span>
+  </div>
+  <p>What this means:</p>
+  <p>✦ Everything between <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> and <code>=======</code> is <strong>your version</strong> (on <code>main</code>).<br>
+     ✦ Everything between <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> is the <strong>incoming version</strong> (from the branch).</p>
+
+  <h3>How to fix it</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Open the file</strong> in any text editor. Find the conflict markers (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>).</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Decide</strong> what the line should say. Keep one version, combine both, or write something new. Delete the marker lines (<code>&lt;&lt;&lt;</code>, <code>===</code>, <code>&gt;&gt;&gt;</code>).</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>Save the file.</strong></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Stage and commit</strong> as usual:</div></div>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — resolve and commit</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git add .</span><br>
+      <span class="prompt">$</span> <span class="cmd">git commit</span> <span class="flag">-m</span> <span class="string">"Resolve merge conflict in notes.txt"</span>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Conflicts are normal</div>
+    <p>They're not errors or failures — they're just Git asking for human judgment. The more you see them, the less scary they become. Most are only a few lines.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(7)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(9)">Next: Pull Requests →</button>
+  </div>
+</div>
+
+<!-- SECTION 10: PULL REQUESTS -->
+<div class="section" id="s9">
+  <div class="chapter-eyebrow">Chapter 3 · Section 10</div>
+  <h2>Pull Requests</h2>
+  <p class="section-subtitle">Asking your team to review and accept your changes — the heart of collaboration on GitHub.</p>
+
+  <h3>Merging was easy — so why pull requests?</h3>
+  <p>In the last section, you merged your branch into <code>main</code> directly on your computer. That works when you're working alone. But when you're part of a team, you don't just merge your changes — you <strong>propose</strong> them first and let others review.</p>
+  <p>This proposal is called a <strong>Pull Request</strong> (or <strong>PR</strong> for short).</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Imagine you're co-writing a paper. Instead of editing the shared document directly, you make your edits on a separate copy and then hand it to your co-author with a note: "I rewrote the introduction — can you take a look before we use this version?" That's a pull request.</p>
+  </div>
+
+  <h3>How it works, step by step</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Create a branch and make changes (you already know this)</strong><br>Work on a branch, commit your changes as usual.</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Push your branch to GitHub</strong><br>Upload the branch so it exists on GitHub, not just your computer:</div></div>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git push</span> <span class="flag">-u</span> <span class="cmd">origin new-introduction</span><br>
+      <span class="comment"># "origin" means "the GitHub copy of this repo"</span><br>
+      <span class="comment"># "-u" sets up tracking so future pushes are simpler</span>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>Open a Pull Request on GitHub</strong><br>Go to your repository on GitHub. You'll see a banner saying your branch was recently pushed, with a green <strong>"Compare & pull request"</strong> button. Click it. Add a title and description explaining what you changed and why, then click <strong>"Create pull request."</strong></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Your team reviews</strong><br>Collaborators can see exactly which lines you changed (additions in green, deletions in red). They can leave comments, ask questions, or suggest improvements — all in one place.</div></div>
+    <div class="step"><div class="step-num">5</div><div class="step-content"><strong>Merge the Pull Request</strong><br>Once everyone is happy, click the <strong>"Merge pull request"</strong> button on GitHub. Your branch's changes are now part of <code>main</code>.</div></div>
+  </div>
+
+  <h3>Why researchers love pull requests</h3>
+  <p>✦ <strong>Transparent review.</strong> Every change is documented — who made it, when, and the discussion around it. This is an audit trail for your project.<br>
+     ✦ <strong>No surprises.</strong> You see exactly what changes before they enter the main project.<br>
+     ✦ <strong>Asynchronous.</strong> Your co-author in a different time zone can review your PR when it suits them.</p>
+
+  <h3>After merging: get the latest version</h3>
+  <p>After a PR is merged on GitHub, your local computer doesn't know yet. Pull the latest changes down:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">git checkout main</span><br>
+      <span class="prompt">$</span> <span class="cmd">git pull</span> <span class="comment"># Download the latest changes from GitHub</span>
+    </div>
+  </div>
+  <p><code>git pull</code> is the reverse of <code>git push</code> — it brings changes <em>from</em> GitHub <em>to</em> your computer.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What is the purpose of a Pull Request?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">To download a project from GitHub</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">To propose and review changes before merging them into the main project</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">To delete a branch</div>
+    </div>
+    <div class="kc-explanation">A Pull Request is a formal proposal to merge changes from one branch into another. It gives your team a chance to review, discuss, and approve the changes before they become part of the main project.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(8)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(10)">Next: The GitHub Interface →</button>
+  </div>
+</div>
+
+<!-- SECTION 11: GITHUB INTERFACE -->
+<div class="section" id="s10">
+  <div class="chapter-eyebrow">Chapter 3 · Section 11</div>
+  <h2>The GitHub Interface</h2>
+  <p class="section-subtitle">A guided tour of what you see when you visit a repository on GitHub.</p>
+
+  <p>When you open a repository on GitHub in your browser, you'll see several tabs along the top. Here's what each one does:</p>
+
+  <h3>📁 Code (the default tab)</h3>
+  <p>This shows your project files, like a file browser. At the top of the page, you'll see the <code>README.md</code> file rendered as a nice-looking page. This is the "front door" of your project — what visitors see first. You can click into any folder or file to view its contents.</p>
+
+  <h3>🔀 Pull Requests</h3>
+  <p>Lists all open and closed pull requests. You can see who proposed what, read discussions, and review changes. Think of it as an inbox for proposed edits.</p>
+
+  <h3>⚠️ Issues</h3>
+  <p>A built-in to-do list and discussion board for your project. You can create issues for bugs, feature ideas, or tasks. Each issue has its own comment thread. Researchers use this to track "to-do" items for a paper or analysis.</p>
+
+  <h3>⚙️ Settings</h3>
+  <p>Where you manage who has access (Collaborators), enable GitHub Pages (to host a website), and configure other project options. You'll visit this mainly to add collaborators.</p>
+
+  <h3>Other useful spots</h3>
+  <p>✦ <strong>The green "Code" button</strong> — Click this to get the URL for cloning.<br>
+     ✦ <strong>Commits</strong> (link near the top of Code tab) — See the full history of every commit, who made it, and when.<br>
+     ✦ <strong>Branch dropdown</strong> — Switch between branches to see different versions of the project.<br>
+     ✦ <strong>Your profile</strong> (click your avatar, top-right) — Shows all your public repositories. This is your portfolio.</p>
+
+  <div class="note">
+    <div class="note-label">Explore</div>
+    <p>The best way to learn the interface is to click around in your test repository. You can't break anything by browsing — changes only happen when you explicitly commit or merge.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(9)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(11)">Next: Forking →</button>
+  </div>
+</div>
+
+<!-- SECTION 12: FORKING -->
+<div class="section" id="s11">
+  <div class="chapter-eyebrow">Chapter 3 · Section 12</div>
+  <h2>Forking</h2>
+  <p class="section-subtitle">Making your own copy of someone else's project to learn from or build upon.</p>
+
+  <h3>What is a fork?</h3>
+  <p>A <strong>fork</strong> is your personal copy of someone else's public repository on GitHub. It lives under <em>your</em> account, and you can change it freely without affecting the original.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A textbook is published. You photocopy it and write notes in the margins. Your notes don't change the original textbook. But if your notes are good, you could submit them to the author as suggestions — that's a pull request from a fork.</p>
+  </div>
+
+  <h3>How to fork</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>Find a project</strong> on GitHub you want to copy (e.g., a colleague's analysis code, a useful template).</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>Click the "Fork" button</strong> (top-right of the repo page). GitHub creates a copy under your account.</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>Clone your fork</strong> to your computer and work on it normally.</div></div>
+  </div>
+
+  <h3>Contributing back</h3>
+  <p>If you fix a bug or improve something, you can open a <strong>pull request from your fork</strong> back to the original project. The original author reviews and decides whether to accept your changes. This is how open-source software works — thousands of people improving shared projects.</p>
+
+  <h3>Fork vs. Clone</h3>
+  <p>✦ <strong>Clone</strong> = download any repo to your computer. You can push back only if you have permission.<br>
+     ✦ <strong>Fork</strong> = make your own GitHub copy first, then clone that. You can always push to your fork.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(10)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(12)">Next: Writing Markdown →</button>
+  </div>
+</div>
+
+<!-- SECTION 13: MARKDOWN -->
+<div class="section" id="s12">
+  <div class="chapter-eyebrow">Chapter 3 · Section 13</div>
+  <h2>Writing in Markdown</h2>
+  <p class="section-subtitle">The simple formatting language used for READMEs, issues, and pull request descriptions on GitHub.</p>
+
+  <h3>What is Markdown?</h3>
+  <p>Markdown is a way to format text using plain characters. You type symbols like <code>#</code> or <code>**</code>, and GitHub turns them into headings, bold text, and lists. No special software needed — any text editor works.</p>
+
+  <h3>The essentials</h3>
+  <div class="md-preview">
+    <div class="md-raw">
+      <div class="md-preview-label">What you type</div>
+      <pre>
+# Big Heading
+## Smaller Heading
+
+This is regular text. You can make
+words **bold** or *italic*.
+
+- Item one
+- Item two
+- Item three
+
+1. First step
+2. Second step
+
+`inline code looks like this`
+
+[Link text](https://example.com)
+
+> This is a quote block.</pre>
+    </div>
+    <div class="md-rendered">
+      <div class="md-preview-label">What GitHub shows</div>
+      <div class="md-rendered-body">
+        <h1>Big Heading</h1>
+        <h2>Smaller Heading</h2>
+        <p>This is regular text. You can make words <strong>bold</strong> or <em>italic</em>.</p>
+        <ul><li>Item one</li><li>Item two</li><li>Item three</li></ul>
+        <p>1. First step<br>2. Second step</p>
+        <p><code>inline code looks like this</code></p>
+        <p><a href="#">Link text</a></p>
+        <blockquote style="border-left:3px solid var(--border);padding-left:0.8rem;color:var(--text-muted)">This is a quote block.</blockquote>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Where you'll use Markdown</div>
+    <p>README.md files, GitHub Issues, Pull Request descriptions, and comments all support Markdown. Learning these basics makes everything you write on GitHub look professional.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(11)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(13)">Next: GitHub Desktop →</button>
+  </div>
+</div>
+
+<!-- SECTION 14: GITHUB DESKTOP -->
+<div class="section" id="s13">
+  <div class="chapter-eyebrow">Chapter 3 · Section 14</div>
+  <h2>GitHub Desktop</h2>
+  <p class="section-subtitle">A visual alternative if you prefer clicking over typing commands.</p>
+
+  <h3>Not everyone likes the terminal</h3>
+  <p>Everything in this chapter can also be done with a graphical application called <strong>GitHub Desktop</strong>. It's free, made by GitHub, and does the same things — clone, commit, push, branch, pull request — but with buttons and menus instead of typed commands.</p>
+
+  <h3>Getting it</h3>
+  <p>Download from <a href="https://desktop.github.com" target="_blank">desktop.github.com</a>. Install it, sign in with your GitHub account, and it will list your repositories.</p>
+
+  <h3>What it looks like</h3>
+  <p>✦ <strong>Left panel</strong> — list of changed files (like <code>git status</code>).<br>
+     ✦ <strong>Center panel</strong> — shows what changed in each file (like <code>git diff</code>).<br>
+     ✦ <strong>Bottom-left</strong> — write your commit message and click "Commit" (like <code>git commit</code>).<br>
+     ✦ <strong>Top bar</strong> — push, pull, switch branches — all with buttons.</p>
+
+  <h3>Should you use it?</h3>
+  <p>Use whatever makes you productive. Many people start with GitHub Desktop and learn terminal commands gradually. Others prefer the terminal from day one, especially having already built terminal comfort in Chapter 2. Both approaches lead to the same place.</p>
+
+  <div class="note">
+    <div class="note-label">Other GUI options</div>
+    <p>VS Code (a popular code editor) has built-in Git support. RStudio also has a Git tab. If you already use one of these, you may not need a separate app.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(12)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(14)">Next: Troubleshooting →</button>
+  </div>
+</div>
+
+<!-- SECTION 15: TROUBLESHOOTING -->
+<div class="section" id="s14">
+  <div class="chapter-eyebrow">Chapter 3 · Section 15</div>
+  <h2>Troubleshooting</h2>
+  <p class="section-subtitle">The error messages that scare beginners most — and what they actually mean.</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "fatal: not a git repository"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> You're running a Git command in a folder that Git isn't tracking.</p>
+      <p><strong>Fix:</strong> Use <code>cd</code> to navigate into your project folder (the one you cloned or ran <code>git init</code> in). Run <code>pwd</code> to check where you are.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "fatal: Authentication failed"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> GitHub doesn't recognise your credentials.</p>
+      <p><strong>Fix:</strong> You're probably using your GitHub password instead of a Personal Access Token. Go back to Section 4 (Setting Up) and create a token. Paste the token when Git asks for a password.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "error: failed to push some refs"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> GitHub has changes you don't have locally. Someone else pushed, or you edited on GitHub directly.</p>
+      <p><strong>Fix:</strong> Run <code>git pull</code> first to download the latest changes, then try <code>git push</code> again.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "CONFLICT (content): Merge conflict in..."<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> Two changes touched the same line. Git needs you to choose.</p>
+      <p><strong>Fix:</strong> See Section 9 (Merge Conflicts). Open the file, pick the version you want, remove the markers, then <code>git add</code> and <code>git commit</code>.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "Your branch is behind 'origin/main'"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> GitHub has newer commits that your computer doesn't have yet.</p>
+      <p><strong>Fix:</strong> Run <code>git pull</code> to download them.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "Permission denied (publickey)"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> You're trying to use SSH but haven't set up an SSH key, or your key isn't recognised.</p>
+      <p><strong>Fix:</strong> Either set up SSH keys (see Section 4) or switch to HTTPS. To switch, update the remote URL:<br>
+        <code>git remote set-url origin https://github.com/username/repo.git</code>
+      </p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "Nothing to commit, working tree clean"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> There's nothing wrong. Git is saying you haven't changed any files since the last commit. This is a status update, not an error.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">General rule</div>
+    <p>Read the error message. Git's messages are usually quite helpful — they often suggest the exact command to fix the problem. When in doubt, <code>git status</code> always shows you where things stand.</p>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(13)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(15)">Next: Researcher's Toolkit →</button>
+  </div>
+</div>
+
+<!-- SECTION 16: RESEARCHER'S TOOLKIT -->
+<div class="section" id="s15">
+  <div class="chapter-eyebrow">Chapter 3 · Section 16</div>
+  <h2>A Researcher's Toolkit</h2>
+  <p class="section-subtitle">Putting it all together — practical patterns for academic work.</p>
+
+  <h3>The README: your project's front page</h3>
+  <p>The <code>README.md</code> file is the first thing anyone sees when they visit your repository on GitHub. For a research project, a good README answers: What is this project? How do I run the code? What data do I need? Who worked on it?</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">📄 Example: README for a research project<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <div class="terminal">
+        <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">README.md</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+        <div class="terminal-body">
+<span class="cmd"># Fiscal Connectedness in Indian States</span><br><br>
+<span class="output">This repository contains the data and code for our</span><br>
+<span class="output">analysis of fiscal spillovers across Indian states</span><br>
+<span class="output">using the Diebold-Yilmaz framework.</span><br><br>
+<span class="cmd">## How to reproduce</span><br>
+<span class="output">1. Install R (version 4.3 or later)</span><br>
+<span class="output">2. Run `install.packages()` as listed in requirements.R</span><br>
+<span class="output">3. Run `source("analysis/main.R")`</span><br><br>
+<span class="cmd">## Data</span><br>
+<span class="output">Raw data is in the `data/` folder.</span><br>
+<span class="output">See data/README.md for variable descriptions.</span><br><br>
+<span class="cmd">## Authors</span><br>
+<span class="output">- Anoop S Kumar (GIFT, Thiruvananthapuram)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>.gitignore: telling Git to look away</h3>
+  <p>Not every file belongs on GitHub. Large datasets, temporary files, system files, and sensitive information should be excluded. You do this with a file called <code>.gitignore</code>.</p>
+  <p>Create a file called <code>.gitignore</code> (note the dot at the start) in your project's root folder, and list what to exclude:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">.gitignore — example for a research project</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># Large data files</span><br>
+<span class="cmd">data/raw/*.csv</span><br>
+<span class="cmd">*.xlsx</span><br><br>
+<span class="comment"># R temporary files</span><br>
+<span class="cmd">.Rhistory</span><br>
+<span class="cmd">.RData</span><br><br>
+<span class="comment"># System files</span><br>
+<span class="cmd">.DS_Store</span> <span class="comment"># macOS creates these automatically</span><br>
+<span class="cmd">Thumbs.db</span> <span class="comment"># Windows creates these automatically</span><br><br>
+<span class="comment"># Compiled/output files</span><br>
+<span class="cmd">*.pdf</span> <span class="comment"># If you regenerate PDFs from code</span><br>
+<span class="cmd">output/</span>
+    </div>
+  </div>
+  <p>Once a file matches a pattern in <code>.gitignore</code>, Git pretends it doesn't exist. It won't show up in <code>git status</code> and won't be committed.</p>
+
+  <h3>Organising a research repository</h3>
+  <p>There's no single "right" structure, but here's a pattern that works well for most research projects:</p>
+  <div class="file-tree">
+    <span class="folder">my-research-project/</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span> <span class="desc">← What this project is and how to use it</span><br>
+    &nbsp;&nbsp;├── <span class="file">.gitignore</span> <span class="desc">← Files Git should ignore</span><br>
+    &nbsp;&nbsp;├── <span class="folder">data/</span> <span class="desc">← Raw and processed data (small files only)</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">raw/</span> <span class="desc">← Original, untouched data</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">processed/</span> <span class="desc">← Cleaned data ready for analysis</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span> <span class="desc">← All scripts (R, Python, Stata, etc.)</span><br>
+    &nbsp;&nbsp;├── <span class="folder">output/</span> <span class="desc">← Tables, figures, results</span><br>
+    &nbsp;&nbsp;├── <span class="folder">paper/</span> <span class="desc">← Manuscript drafts (if writing in LaTeX/Markdown)</span><br>
+    &nbsp;&nbsp;└── <span class="file">LICENSE</span> <span class="desc">← How others may use your work</span>
+  </div>
+
+  <h3>Using GitHub for collaboration in a team</h3>
+  <p>Here's a practical workflow for a small research team:</p>
+  <p>✦ <strong>One person creates the repository</strong> and adds the others as collaborators (Settings → Collaborators on GitHub).<br>
+     ✦ <strong>Everyone clones the repo</strong> to their own computer.<br>
+     ✦ <strong>Each person creates a branch</strong> for their task (e.g., <code>anoop/methodology</code>, <code>ravi/data-cleaning</code>).<br>
+     ✦ <strong>When ready, open a Pull Request</strong> for the team to review.<br>
+     ✦ <strong>After review, merge</strong> the PR. Everyone does <code>git pull</code> to stay updated.</p>
+
+  <h3>A cheat sheet to keep by your desk</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Git Command Reference</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># ─── Setup (once) ──────────────────────</span><br>
+<span class="cmd">git config --global user.name</span> <span class="string">"Name"</span><br>
+<span class="cmd">git config --global user.email</span> <span class="string">"email"</span><br><br>
+<span class="comment"># ─── Start a project ───────────────────</span><br>
+<span class="cmd">git clone &lt;url&gt;</span>         <span class="comment"># Download a repo</span><br>
+<span class="cmd">git init</span>               <span class="comment"># Start tracking a new folder</span><br><br>
+<span class="comment"># ─── Daily workflow ────────────────────</span><br>
+<span class="cmd">git status</span>             <span class="comment"># What changed?</span><br>
+<span class="cmd">git add .</span>              <span class="comment"># Stage all changes</span><br>
+<span class="cmd">git commit -m "msg"</span>    <span class="comment"># Save snapshot</span><br>
+<span class="cmd">git push</span>               <span class="comment"># Upload to GitHub</span><br>
+<span class="cmd">git pull</span>               <span class="comment"># Download latest from GitHub</span><br><br>
+<span class="comment"># ─── Branching ─────────────────────────</span><br>
+<span class="cmd">git checkout -b name</span>   <span class="comment"># Create + switch to branch</span><br>
+<span class="cmd">git checkout main</span>      <span class="comment"># Switch back to main</span><br>
+<span class="cmd">git merge name</span>         <span class="comment"># Merge branch into current</span><br>
+<span class="cmd">git branch -d name</span>     <span class="comment"># Delete a branch</span><br><br>
+<span class="comment"># ─── Inspect ───────────────────────────</span><br>
+<span class="cmd">git log --oneline</span>      <span class="comment"># See commit history</span><br>
+<span class="cmd">git diff</span>               <span class="comment"># See what changed (unstaged)</span>
+    </div>
+  </div>
+
+  <h3>Where to go from here</h3>
+  <p>You now know enough Git and GitHub to manage a real project. A few natural next steps, and how this connects to the rest of the book:</p>
+  <p>✦ <strong>GitHub Issues</strong> — A built-in to-do list for your project. Track bugs, ideas, and tasks.<br>
+     ✦ <strong>GitHub Pages</strong> — Host a simple website (project page, CV, course notes) for free, directly from a repo.<br>
+     ✦ <strong>Chapter 5 (Environment & Dependency Management)</strong> — an <code>renv.lock</code> file commits and diffs like any other file you've learned about here, which is exactly why the two chapters are designed to work together.<br>
+     ✦ <strong>Chapter 6 (Project & File Organization)</strong> — will build out the file structure introduced above in full detail.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>The best way to learn Git is to use it. Create a repo for your next project — even a small one — and use the core loop: edit, add, commit, push. The muscle memory will build quickly.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(14)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-04-using-apis.html">Next Chapter: Using APIs →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 16;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-02-command-line-basics.html">← Ch 2: Command Line Basics</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-04-using-apis.html">Ch 4: Using APIs →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

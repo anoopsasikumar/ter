@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 1: Why Computational Literacy Matters</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --red: #cf222e; --red-light: #ffebe9;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.75; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-section { padding:0.6rem 1.25rem 0.25rem; font-size:0.66rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.35); font-weight:700; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.48rem 1.25rem; cursor:pointer;
+    font-size:0.85rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.68rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:760px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.85rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.55; font-style:italic; }
+  .section h3 { font-size:1.15rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1.1rem; }
+  .section a { color:var(--purple); }
+
+  .dropcap::first-letter {
+    font-family:var(--font-display); font-size:3.4rem; font-weight:700;
+    float:left; line-height:0.8; padding-right:0.12em; padding-top:0.08em;
+    color:var(--accent);
+  }
+
+  .case-study { background:var(--surface); border:1.5px solid var(--border); border-radius:12px; padding:1.4rem 1.5rem; margin:1.6rem 0; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
+  .case-study-label { display:flex; align-items:center; gap:0.5rem; font-weight:700; font-size:0.78rem; color:var(--red); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.6rem; }
+  .case-study-label::before { content:'⚠'; }
+  .case-study h4 { font-size:1.05rem; margin-bottom:0.5rem; font-family:var(--font-display); }
+  .case-study p { margin-bottom:0.7rem; font-size:0.96rem; }
+  .case-study p:last-child { margin-bottom:0; }
+  .case-study .source-note { font-size:0.78rem; color:var(--text-muted); font-style:italic; }
+
+  .stat-box { display:flex; gap:1rem; margin:1.5rem 0; flex-wrap:wrap; }
+  .stat-item { flex:1; min-width:140px; background:var(--purple-light); border-radius:10px; padding:1.1rem 1rem; text-align:center; }
+  .stat-number { font-family:var(--font-display); font-size:1.9rem; font-weight:700; color:var(--purple); line-height:1.1; }
+  .stat-label { font-size:0.78rem; color:var(--text-muted); margin-top:0.3rem; line-height:1.3; }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .pull-quote { font-family:var(--font-display); font-size:1.4rem; font-style:italic; line-height:1.5; color:var(--text); border-left:4px solid var(--accent); padding:0.3rem 0 0.3rem 1.4rem; margin:2rem 0; }
+  .pull-quote cite { display:block; font-family:var(--font-body); font-size:0.85rem; font-style:normal; color:var(--text-muted); margin-top:0.6rem; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .roadmap-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin:1.5rem 0; }
+  .roadmap-part { background:var(--surface); border:1.5px solid var(--border); border-radius:10px; padding:1rem 1.1rem; }
+  .roadmap-part-label { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent); margin-bottom:0.3rem; }
+  .roadmap-part h4 { font-size:0.95rem; margin-bottom:0.4rem; }
+  .roadmap-part ul { list-style:none; font-size:0.82rem; color:var(--text-muted); line-height:1.6; }
+  .roadmap-part.current { border-color:var(--accent); background:var(--accent-light); }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .reflection { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.6rem 0; }
+  .reflection-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.6rem; }
+  .reflection-question { font-weight:600; margin-bottom:0.5rem; font-size:0.98rem; }
+  .reflection textarea { width:100%; min-height:70px; border:1.5px solid var(--border); border-radius:8px; padding:0.7rem; font-family:var(--font-body); font-size:0.9rem; resize:vertical; }
+  .reflection textarea:focus { outline:none; border-color:var(--purple); }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .roadmap-grid{grid-template-columns:1fr} .stat-box{flex-direction:column}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <span class="book-nav-btn disabled-btn">← Prev</span>
+  <span class="book-nav-title">Chapter 1 of 11: Why Computational Literacy Matters</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-02-command-line-basics.html" title="Chapter 2: Command Line Basics">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 1</div>
+    <h1>Why Computational Literacy Matters</h1>
+    <p>Making the case, before the how-to begins</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> A Familiar Disaster</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> The Hidden Cost</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> When It Goes Public</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> What Literacy Isn't</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> What It Actually Buys You</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> The Roadmap Ahead</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> How to Use This Book</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 1 · Section 1</div>
+  <h2>A Familiar Disaster</h2>
+  <p class="section-subtitle">Before we talk about tools, let's talk about a Tuesday night three days before a deadline.</p>
+
+  <p class="dropcap">It is 11:40 p.m. The conference paper is due at midnight, and the numbers in Table 3 don't match the numbers in the text. You open the folder. There are eleven files: <code>analysis.do</code>, <code>analysis_v2.do</code>, <code>analysis_FINAL.do</code>, <code>analysis_FINAL_edited.do</code>, and a few more with no memory attached to their names at all. You are not sure which one produced the table that is currently sitting in the paper. You are not sure which dataset it ran on, either — there are three versions of that too, and the most recently modified one is not necessarily the most recent in any meaningful sense.</p>
+
+  <p>You pick the file that seems most likely, run it, and the numbers come out slightly different. Not wildly different — just different enough that you can't submit it and just different enough that you can't explain why. You have no record of what changed between the version that produced the submitted table and the version sitting in front of you now. There is no note, no comment, no history. Just files, and your own uncertain memory of a week that has already blurred together.</p>
+
+  <p>If this scene feels uncomfortably specific, it's because some version of it has happened to nearly everyone who has ever done empirical research without a system for managing their own work. It is not a story about carelessness or a lack of intelligence. It is a story about the absence of a small number of habits and tools that are, in fact, not difficult to learn — they are simply never taught alongside the econometrics, the theory, or the fieldwork.</p>
+
+  <div class="pull-quote">
+    "Nobody sits you down and teaches you version control. You just eventually get burned badly enough that you invent your own — usually a folder full of files named FINAL, FINAL2, and FINAL_ACTUALLY."
+    <cite>— a familiar feeling among empirical researchers everywhere</cite>
+  </div>
+
+  <p>This book exists because that gap — between the substantive skills researchers are trained in and the computational habits that make those skills usable and trustworthy — is real, common, and closeable. Not by becoming a software engineer. By learning a specific, small, well-chosen set of tools that were, in fact, built for exactly this problem.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: The Hidden Cost →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 1 · Section 2</div>
+  <h2>The Hidden Cost of Ad Hoc Workflows</h2>
+  <p class="section-subtitle">The Tuesday-night scene is dramatic. Most of the cost is quieter than that.</p>
+
+  <p>The truly expensive part of an ad hoc workflow is rarely the single catastrophic night before a deadline. It's the accumulation of small taxes, paid so routinely that most researchers stop noticing they're paying them at all.</p>
+
+  <h3>The re-work tax</h3>
+  <p>A referee asks for one additional robustness check. In a well-organized project, this is a ten-minute change to a script and a re-run. In an ad hoc one, it means first reconstructing which files, in which order, produced the original results — a task that can consume an entire afternoon before a single new line of code is written. The re-work isn't the problem. The archaeology beforehand is.</p>
+
+  <h3>The collaboration tax</h3>
+  <p>Two co-authors, one dataset, one Word document, and an email thread with seventeen attachments named things like <code>paper_v9_RA_comments_SR_edits.docx</code>. Nobody is entirely sure which attachment is authoritative. Someone's edits from Tuesday quietly vanish because they were made on a version that got overwritten by Wednesday's email. This isn't a hypothetical — it is, for many researchers, simply what "working with a co-author" has always meant, because no one showed them another way.</p>
+
+  <h3>The memory tax</h3>
+  <p>Perhaps the largest cost of all: the project you return to eighteen months later, after the referee reports finally arrive, only to discover that you — not a stranger, <em>you</em> — cannot reconstruct what your own code did. Which cutoffs were chosen and why. Which observations were dropped and on what basis. Whether that outlier trimming happened before or after the main specification was settled. Nothing was written down because, at the time, it felt obvious and permanent. It was neither.</p>
+
+  <div class="stat-box">
+    <div class="stat-item">
+      <div class="stat-number">~40%</div>
+      <div class="stat-label">of a typical applied research project's active time can go into data wrangling and re-running broken pipelines rather than analysis itself, in projects without basic reproducibility discipline</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">18 mo</div>
+      <div class="stat-label">is a common gap between first submission and final referee response — long enough for an undocumented workflow to become completely unreadable, even to its author</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">1</div>
+      <div class="stat-label">missing script, dataset version, or undocumented decision is often all it takes to make a result impossible to reconstruct</div>
+    </div>
+  </div>
+
+  <p>None of these costs show up on a CV. No one lists "spent four hours finding the right version of a script" as a line item. But they are real hours, taken from research, teaching, and thinking — spent instead on problems that a small set of habits, learned once, would have prevented entirely.</p>
+
+  <div class="reflection">
+    <div class="reflection-label">✎ A moment to reflect</div>
+    <div class="reflection-question">Think of your own most recent project. Could you, right now, reproduce your main result exactly — same numbers, same table — without having to guess which file or version was the "real" one?</div>
+    <textarea placeholder="You don't need to write anything here — but it's worth actually pausing and answering honestly before moving on."></textarea>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: When It Goes Public →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 1 · Section 3</div>
+  <h2>When It Goes Public</h2>
+  <p class="section-subtitle">Most workflow failures stay private. Occasionally, one doesn't — and those cases are instructive precisely because they're ordinary mistakes that happened to become visible.</p>
+
+  <p>It is tempting to think of computational carelessness as a personal, low-stakes inconvenience — something that costs an individual researcher a frustrating evening but never really matters beyond that. The historical record suggests otherwise. A small number of well-documented cases show exactly how an unglamorous, workflow-level error — the kind embedded in a spreadsheet or a script, not in the underlying economic reasoning — can travel remarkably far before anyone catches it.</p>
+
+  <div class="case-study">
+    <div class="case-study-label">Case Study</div>
+    <h4>The Excel Row That Nearly Shaped Austerity Policy</h4>
+    <p>In 2010, a widely cited paper on public debt and economic growth found that once government debt crossed roughly 90% of GDP, growth slowed sharply. The finding was influential in policy debates about post-crisis austerity measures across several countries.</p>
+    <p>In 2013, a group of researchers attempting to replicate the analysis discovered a coding error in the underlying spreadsheet: a formula had accidentally excluded several countries from an average calculation, because the selection range simply didn't extend far enough down the sheet. Once corrected, alongside some other methodological adjustments, the sharp growth cliff at 90% debt largely disappeared from the data.</p>
+    <p>The underlying economic question — how debt and growth relate — remained genuinely debated even after the correction. But the specific empirical claim that had traveled furthest in public discourse had rested, in part, on a spreadsheet range that didn't cover all the rows it was supposed to.</p>
+    <p class="source-note">This is one of the most widely discussed cases of a workflow-level error in applied economics, and it's worth researching independently — the details are genuinely worth sitting with.</p>
+  </div>
+
+  <p>What makes a case like this worth dwelling on is not the specific economics — reasonable people can and did disagree about debt and growth long before and after this episode. What's worth dwelling on is the <em>mechanism</em>: the error had nothing to do with theory, identification strategy, or data quality. It was a spreadsheet range. A basic, mechanical, entirely preventable slip of the kind every researcher makes routinely — the difference here is only that this particular slip happened to sit underneath an unusually consequential claim.</p>
+
+  <h3>This is not really about famous cases</h3>
+  <p>It would be easy to read a story like this and conclude: <em>that's a lesson for people working on high-profile policy questions, not for me.</em> But the mechanism generalizes precisely because it has nothing to do with fame. Every applied researcher writes formulas, filters rows, merges datasets, and drops observations — and every one of these operations can silently go wrong in a way that produces a plausible-looking, wrong number. The only thing that varied in the case above was how many people eventually looked closely enough to notice.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">The real lesson</div>
+    <p>Most workflow errors are never caught, not because they don't happen, but because most research is never scrutinized closely enough, by enough independent eyes, for a hidden spreadsheet range or a silently mismerged dataset to surface. Good computational practice isn't primarily about avoiding public embarrassment — it's about the private, ordinary discipline of being able to trust your own numbers, whether or not anyone else ever checks them.</p>
+  </div>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">📚 Why this connects to the broader "replication crisis" conversation<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Over the past decade, multiple fields — psychology, economics, and medicine among them — have gone through public reckonings with how often published findings fail to replicate when independently re-examined. The causes are varied and debated, but a recurring, unglamorous thread runs through many documented cases: unclear or undocumented data-processing decisions, scripts that no longer run, or analysis steps that existed only in a researcher's memory rather than in any recoverable record.</p>
+      <p>None of this requires misconduct to explain. It requires only the ordinary, universal habit of treating a research project's computational backbone as scratch work rather than as a permanent, citable part of the research itself — which is precisely the habit this book aims to help you replace.</p>
+    </div>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: What Literacy Isn't →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 1 · Section 4</div>
+  <h2>What Computational Literacy Isn't</h2>
+  <p class="section-subtitle">Before defining what this book will ask of you, it's worth being precise about what it won't.</p>
+
+  <p>The phrase "computational literacy" can sound intimidating to a researcher trained in economics, political science, sociology, or any other field where the core expertise is substantive, not technical. It's worth dismantling a few misconceptions immediately, because they are the main reason capable, accomplished researchers avoid these skills for years longer than they need to.</p>
+
+  <h3>It does not mean becoming a software engineer</h3>
+  <p>You will not need to understand how a compiler works, what a binary search tree is, or any of the deep computer-science material that a computer science degree actually covers. Everything in this book is aimed squarely at the researcher's actual job: getting data in, transforming it correctly, keeping a trustworthy record of how, and getting results out. That is a much narrower, much more learnable target.</p>
+
+  <h3>It does not mean abandoning your existing tools</h3>
+  <p>If you work in Stata, you will keep working in Stata. If you work in R, this book leans toward R-based examples precisely because that's likely your own primary tool. Computational literacy sits <em>around</em> your statistical software — organizing it, versioning it, documenting it — not replacing it with something else entirely.</p>
+
+  <h3>It does not mean a huge time investment</h3>
+  <p>The individual skills in this book — using Git, calling an API, managing a project's environment — are each learnable, at a working level, in a matter of hours, not months. The Tuesday-night disaster from Section 1 costs more time, in a single evening, than most of these skills take to learn properly, once, well.</p>
+
+  <div class="pull-quote">
+    "The bar is not 'programmer.' The bar is 'a researcher whose work six months from now can be trusted by the researcher who wrote it.'"
+  </div>
+
+  <h3>It is not generational</h3>
+  <p>It's tempting to assume these are "younger researcher" skills, or that senior researchers who have published successful careers without them clearly don't need them. Both assumptions miss the point. These are skills that happen to have been formalized and popularized more recently than most doctoral training programs were designed — which means the gap exists across career stages, not because of age, but because of when and how most of us were trained.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: What It Actually Buys You →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 1 · Section 5</div>
+  <h2>What It Actually Buys You</h2>
+  <p class="section-subtitle">Four concrete returns on a modest investment.</p>
+
+  <h3>1. Time, given back</h3>
+  <p>Every hour spent learning to organize a project properly is repaid many times over across the life of that project — and every project after it, since the habits transfer completely. The researcher who has internalized a clean workflow doesn't experience the Tuesday-night scene from Section 1 at all, not because they got lucky, but because the conditions that produce it — untracked versions, undocumented decisions, no reliable history — were designed out from the start.</p>
+
+  <h3>2. Confidence in your own numbers</h3>
+  <p>There is a particular, quiet form of confidence that comes from knowing — not hoping, not believing, but knowing — that you could regenerate your exact result from raw data with a single command, at any point, for any reason: a referee request, a curious colleague, or simply your own doubt eighteen months later. Ad hoc workflows never offer this. Disciplined ones offer it by default.</p>
+
+  <h3>3. Collaboration that doesn't degrade</h3>
+  <p>A shared, version-controlled project scales gracefully from one author to five. An email-and-attachments workflow degrades sharply with every additional collaborator, every additional round of edits, every additional month the project stays open. The tools in this book — starting with the two you've likely already begun learning, Git and APIs — exist specifically to make collaboration <em>not</em> get worse as a project grows.</p>
+
+  <h3>4. Research that survives contact with the future</h3>
+  <p>Journals increasingly require data and code availability. Funders increasingly ask about reproducibility plans. Co-authors, students, and your own future self will all, at some point, need to open a project you haven't touched in a long time and understand it quickly. Computational literacy is what makes a research project something that survives — rather than something that quietly becomes unreadable the moment its author's short-term memory of it fades.</p>
+
+  <div class="note">
+    <div class="note-label">The honest framing</div>
+    <p>None of this makes research easier in the sense of requiring less thought. The thinking — the theory, the identification strategy, the interpretation — remains exactly as hard as it always was. What changes is that the <em>mechanics</em> around that thinking stop silently eating time, trust, and sleep.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: The Roadmap Ahead →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 1 · Section 6</div>
+  <h2>The Roadmap Ahead</h2>
+  <p class="section-subtitle">What this book covers, and in what order, and why that order.</p>
+
+  <p>This book is organized into five parts, moving deliberately from the most foundational habits to the most advanced. Each part builds on the one before it — Part III's data discipline, for instance, is far easier to practice once Part II's version control habits are already second nature.</p>
+
+  <div class="roadmap-grid">
+    <div class="roadmap-part current">
+      <div class="roadmap-part-label">Part I — Foundations</div>
+      <h4>You are here</h4>
+      <ul>
+        <li>1. Why Computational Literacy Matters</li>
+        <li>2. Command Line Basics</li>
+      </ul>
+    </div>
+    <div class="roadmap-part">
+      <div class="roadmap-part-label">Part II — Working with Code & Tools</div>
+      <h4>The core toolkit</h4>
+      <ul>
+        <li>3. Version Control with Git & GitHub</li>
+        <li>4. Using APIs</li>
+        <li>5. Environment & Dependency Management</li>
+      </ul>
+    </div>
+    <div class="roadmap-part">
+      <div class="roadmap-part-label">Part III — Data Discipline</div>
+      <h4>Habits, not just tools</h4>
+      <ul>
+        <li>6. Project & File Organization</li>
+        <li>7. Data Cleaning & Documentation</li>
+        <li>8. Reproducible Analysis Pipelines</li>
+      </ul>
+    </div>
+    <div class="roadmap-part">
+      <div class="roadmap-part-label">Part IV — Modern Additions</div>
+      <h4>What's changed recently</h4>
+      <ul>
+        <li>9. Working with AI Tools in Research</li>
+        <li>10. Automation</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="roadmap-grid" style="grid-template-columns:1fr;">
+    <div class="roadmap-part">
+      <div class="roadmap-part-label">Part V — Pulling It Together</div>
+      <h4>Synthesis</h4>
+      <ul>
+        <li>11. Building Your Own Efficient Workflow</li>
+        <li>12. Case Studies</li>
+      </ul>
+    </div>
+  </div>
+
+  <p>Notice that Chapters 1 and 2 ask nothing of your statistical software at all. That's deliberate. The command line and the mindset shift in this opening part are the foundation everything else rests on — and they're worth getting comfortable with before adding version control, APIs, or environments on top.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: How to Use This Book →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 1 · Section 7</div>
+  <h2>How to Use This Book</h2>
+  <p class="section-subtitle">A short, practical note before you begin Chapter 2.</p>
+
+  <h3>Read with your hands, not just your eyes</h3>
+  <p>Every chapter from here forward is built around something to actually try — a command to type, a request to send, a small demo to click through. The temptation, especially for an experienced researcher, is to read a chapter the way one reads a paper: passively, trusting that understanding will follow comprehension. It won't, not for these skills. Muscle memory is the actual goal, and muscle memory only comes from typing the command yourself, watching it work (or fail), and trying again.</p>
+
+  <h3>You don't need to finish the whole book before starting</h3>
+  <p>Chapters 3 and 4 — Git/GitHub and APIs — are genuinely useful on their own, even before you've touched anything else in this book. Start your very next project with just those two habits in place, and you will already feel the difference described in Section 5. The rest of the book deepens and extends that foundation; it doesn't gate it.</p>
+
+  <h3>Expect friction, briefly</h3>
+  <p>The first time you use any new tool — a terminal, a version control system, an API — it will feel slower than whatever ad hoc method you're replacing. This is normal, temporary, and universal. It typically takes one or two real projects before the new way is unambiguously faster than the old one. The Tuesday-night scene from Section 1 is what waits on the other side of skipping this brief, uncomfortable period.</p>
+
+  <div class="info">
+    <div class="info-label">A closing thought</div>
+    <p>The goal of this book is not to make you a different kind of researcher. It's to make sure the researcher you already are — with the questions you already care about, the theory you already understand — is never again undone by a missing file, an unlabeled version, or a spreadsheet range that quietly stopped two rows short of where it needed to end.</p>
+  </div>
+
+  <p style="margin-top:2rem; font-weight:600;">Chapter 2 begins with the terminal — the one tool every other chapter in this book will lean on.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-02-command-line-basics.html">Next Chapter: Command Line Basics →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 7;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <span class="book-nav-btn disabled-btn">← Start of Book</span>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-02-command-line-basics.html">Ch 2: Command Line Basics →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

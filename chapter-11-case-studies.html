@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 11: Case Studies</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .case-header { display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem; padding:1.2rem; background:var(--surface); border:2px solid var(--border); border-radius:12px; }
+  .case-scale { font-family:var(--font-code); font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; padding:0.3rem 0.7rem; border-radius:6px; background:var(--purple-light); color:var(--purple); flex-shrink:0; }
+  .case-header-text strong { display:block; font-size:1.05rem; }
+  .case-header-text span { font-size:0.85rem; color:var(--text-muted); }
+
+  .timeline-log { margin:1.4rem 0; }
+  .log-entry { display:flex; gap:1rem; padding:0.8rem 0; border-bottom:1px solid var(--border); }
+  .log-entry:last-child { border-bottom:none; }
+  .log-chapter { font-family:var(--font-code); font-size:0.72rem; font-weight:700; background:var(--accent-light); color:var(--accent); padding:0.2rem 0.5rem; border-radius:5px; flex-shrink:0; height:fit-content; white-space:nowrap; }
+  .log-text strong { display:block; font-size:0.92rem; margin-bottom:0.15rem; }
+  .log-text span { font-size:0.85rem; color:var(--text-muted); }
+
+  .used-not-used { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.4rem 0; }
+  .used-not-used > div { border-radius:10px; padding:1rem 1.1rem; font-size:0.85rem; }
+  .used-box { background:var(--accent-light); border:1.5px solid var(--accent); }
+  .not-used-box { background:var(--bg); border:1.5px solid var(--border); color:var(--text-muted); }
+  .used-not-used h4 { font-size:0.82rem; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.5rem; }
+  .used-box h4 { color:var(--accent); }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem}
+    .used-not-used{grid-template-columns:1fr}
+    .case-header{flex-direction:column;align-items:flex-start}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-10-building-your-own-workflow.html" title="Chapter 10: Building Your Own Efficient Workflow">← Prev</a>
+  <span class="book-nav-title">Chapter 11 of 11: Case Studies</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <span class="book-nav-btn disabled-btn">Next →</span>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 11</div>
+    <h1>Case Studies</h1>
+    <p>The whole toolkit, end to end</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> How to Read These</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> The Seminar Deadline</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> The Working Paper</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> The Multi-Year Team Project</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> What All Three Share</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> Closing</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 11 · Section 1</div>
+  <h2>How to Read These</h2>
+  <p class="section-subtitle">Three projects, three scales, the same ten chapters applied with three different intensities.</p>
+
+  <p>Chapter 10 argued that not every project needs every tool at full strength. This chapter makes that argument concrete with three realistic projects, one at each scale from Chapter 10, Section 3: a quick solo analysis, a standard working paper, and a multi-year team project with recurring data.</p>
+
+  <p>Each case study walks through the project's actual timeline, noting exactly which chapter's tools get used, when, and why — and just as importantly, which tools from this book are deliberately skipped, and why that's the right call at that scale rather than a shortcut.</p>
+
+  <div class="note">
+    <div class="note-label">These are illustrative, not literal transcripts</div>
+    <p>The specific projects below are composites, built to be realistic rather than to describe one exact real study. What matters is the pattern of tool use — the sequence, the judgment calls, the things left out — which is drawn directly from the habits taught in Chapters 1 through 10.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: The Seminar Deadline →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 11 · Section 2</div>
+  <h2>Case Study 1: The Seminar Deadline</h2>
+  <p class="section-subtitle">A quick, solo, short-lived analysis — light tooling, deliberately.</p>
+
+  <div class="case-header">
+    <div class="case-scale">Quick / Solo</div>
+    <div class="case-header-text"><strong>A three-day turnaround</strong><span>A department seminar needs a fresh look at state-level revenue trends. No paper is planned yet — this might become one, or might not.</span></div>
+  </div>
+
+  <h3>The setup</h3>
+  <p>On Monday afternoon, a colleague mentions that next week's department seminar needs a presenter. The slot is Thursday. The topic is flexible — something on fiscal trends would fit — and the audience is general enough that a sharp descriptive analysis would be more useful than a half-baked econometric exercise. Three days, one researcher, no co-author, no paper planned.</p>
+  <p>The temptation at this point is to open RStudio immediately and start typing into an untitled script. That instinct isn't wrong, exactly — speed matters here — but even for a three-day project, the habits from this book change the first five minutes just enough to prevent the problems that haunt longer projects.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Day 1</div>
+      <div class="log-text"><strong>Pull data via the World Bank API</strong><span>The first instinct is to open the World Bank's data portal in a browser, click through the indicator menus, select twenty-eight states, download a CSV, and drag it into Excel to check it. That would work — and it would take twenty minutes, produce a file with no record of how it was generated, and need to be repeated manually if the indicator or the country list changes even slightly.</span><br><br><span>Instead, Chapter 4's API approach: a short R script with a <code>httr</code> call that fetches the exact indicators needed, for all states, in one request. The script takes five minutes to write — roughly the same time as the manual download — but it produces something the manual route never does: a repeatable record. If Thursday's audience asks about a different indicator, the script can be rerun with one parameter changed, rather than the entire click-through repeated from scratch.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Day 1</div>
+      <div class="log-text"><strong>A lightweight folder, no full template</strong><span>Chapter 6's full project template — with <code>data/raw/</code>, <code>data/processed/</code>, <code>code/</code>, <code>output/</code>, <code>paper/</code> — is designed for projects that will last months. This one will last until Thursday. A full template here isn't discipline; it's ceremony.</span><br><br><span>But even for three days, a flat folder with <code>analysis.R</code> and <code>data.csv</code> sitting side by side is already the beginning of the "which file is current" problem from Chapter 3's opening story. The compromise: just two subfolders — <code>data/</code> and <code>code/</code>. No <code>processed/</code> subfolder, no <code>output/</code> folder, no README. Enough structure that files don't blur together; not so much that the setup takes longer than the analysis.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Day 2</div>
+      <div class="log-text"><strong>git init, committed locally, no GitHub push</strong><span>By Tuesday evening, the analysis script has been through three significant revisions — switching from a line chart to a heatmap, then adding a per-capita adjustment that changes the story substantially. Without Git, these would be three separate files (<code>analysis.R</code>, <code>analysis_v2.R</code>, <code>analysis_percapita.R</code>), with no clear trail connecting them.</span><br><br><span>A quick <code>git init</code> and three commits — each with a one-line message — takes under two minutes total and provides exactly the safety net this situation needs: the ability to go back to Tuesday morning's version if Wednesday's changes turn out to be wrong, without losing Wednesday's work. No GitHub push, because there are no collaborators and no need for offsite backup on a three-day project. The full Git-and-GitHub workflow from Chapter 3 would be overhead here; the local-only version is proportionate.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Day 2</div>
+      <div class="log-text"><strong>No renv</strong><span>Chapter 5's environment locking protects against package drift over months. For a talk given in three days, that risk simply hasn't had time to materialize — <code>dplyr</code> is not going to release a breaking update between Tuesday and Thursday. This is not laziness; it's an honest assessment that the cost being insured against (version drift) has a near-zero probability of occurring in the relevant time window.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Day 3</div>
+      <div class="log-text"><strong>One script, run interactively, then top-to-bottom once</strong><span>The analysis lives in a single <code>analysis.R</code> file, developed interactively — running sections in the console, tweaking a plot label, checking a summary statistic. This is exactly the workflow Chapter 8 warns against for longer projects, where interactive-only runs hide dependency gaps. Here, it's appropriate: there's one script with no upstream/downstream chain to manage.</span><br><br><span>But even here, one habit from Chapter 8 applies: before the talk, the script is run once, top to bottom, in a fresh R session (<code>Ctrl+Shift+F10</code> in RStudio, then <code>source("code/analysis.R")</code>). This catches the most common interactive-development trap — a variable that exists in the console from an earlier experiment but isn't actually created by the script. Two minutes of insurance against a broken demo.</span></div>
+    </div>
+  </div>
+
+  <div class="used-not-used">
+    <div class="used-box">
+      <h4>Used</h4>
+      Ch4 (API fetch), Ch2 (terminal basics), Ch3 (local git only), Ch6 (minimal folder structure), Ch8 (fresh-session run, once)
+    </div>
+    <div class="not-used-box">
+      <h4>Deliberately skipped</h4>
+      GitHub push, renv, full Ch6 template, Ch7 codebook/changelog, Ch8 master script, Ch9 automation
+    </div>
+  </div>
+
+  <h3>The judgment call worth naming</h3>
+  <p>This is exactly Chapter 10's scale-matching principle in action: light tooling isn't corner-cutting here, it's correct sizing. The real skill this case study demonstrates isn't any single chapter's technique — it's recognizing, honestly, that this project doesn't yet justify more than that. A researcher who applies full-intensity tooling to every three-day analysis will spend as much time on infrastructure as on the analysis itself — and eventually stop using the tools altogether, because they feel like overhead rather than help.</p>
+
+  <h3>What a reader should notice</h3>
+  <p>Even at this minimal scale, three of this book's habits still appeared — the API fetch instead of a manual download, the folder separation instead of a flat pile, and the local Git history instead of renamed files. These aren't the "advanced" habits; they're the ones so lightweight that skipping them would take roughly the same effort as using them. That's the threshold for the lightest scale: not "which tools should I adopt" but "which habits cost so little that skipping them is no longer a saving."</p>
+
+  <div class="note">
+    <div class="note-label">The one thing that would change everything</div>
+    <p>If this seminar talk generates real interest — a senior colleague suggests submitting it somewhere, or a co-author offers to extend the analysis — the project has just graduated scales. The very next step is exactly Chapter 10's "graduate a project between scales": push to GitHub, run <code>renv::init()</code>, build out the Chapter 6 folder structure, and start a changelog, all before writing another line of analysis code. The cost of this upgrade is thirty minutes, and it prevents the far larger cost of retroactively reconstructing decisions that were made informally during the three-day sprint. Case Study 2 picks up from precisely that point.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: The Working Paper →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 11 · Section 3</div>
+  <h2>Case Study 2: The Working Paper</h2>
+  <p class="section-subtitle">A solo-authored paper on fiscal connectedness across Indian states — the book's full toolkit, at standard intensity.</p>
+
+  <div class="case-header">
+    <div class="case-scale">Working Paper</div>
+    <div class="case-header-text"><strong>A six-month project, one author, submitted for peer review</strong><span>Fiscal spillovers across states, built on CAG State Finance Accounts data, aiming for a journal submission and, eventually, a replication package.</span></div>
+  </div>
+
+  <h3>Month 1 — The foundation, before any analysis</h3>
+
+  <p>The project begins not with a dataset but with a template. Chapter 10's personal starter template — built once, reused forever — means that <code>git init</code>, <code>renv::init()</code>, and a GitHub push happen in the first five minutes, before a single line of analysis code exists. The folder structure from Chapter 6 (<code>data/raw/</code>, <code>data/processed/</code>, <code>code/</code>, <code>output/</code>, <code>paper/</code>) is already in place, copied from the template. This feels like overhead on Day 1. By Month 3, it will feel invisible — which is exactly the point.</p>
+
+  <p>The first real decision comes almost immediately: Lakshadweep has fewer than three years of comparable fiscal data in the CAG accounts, too little for the panel structure the analysis requires. The state gets excluded — and, critically, this exclusion gets recorded in the changelog at the top of <code>01_clean_data.R</code> on the same day the decision is made, not reconstructed from memory later. The entry is one line: <em>"Excluded Lakshadweep — fewer than 3 years of comparable data."</em> This is Chapter 7's documentation habit in its simplest form, and starting it on Day 1 rather than Day 90 is what makes the habit stick.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch10 §4</div>
+      <div class="log-text"><strong>Start from the personal template</strong><span>git init, renv::init(), and a GitHub push happen in the first five minutes, before a single line of analysis code — Chapter 10's one-time template investment paying off immediately.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch6</div>
+      <div class="log-text"><strong>Full folder structure from day one</strong><span>data/raw, data/processed, code/, output/, paper/ — set up before the first dataset even arrives, so there's never a "which folder does this go in" decision to make later.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch7</div>
+      <div class="log-text"><strong>A changelog started on day one, not day ninety</strong><span>The first entry: "Excluded Lakshadweep — fewer than 3 years of comparable data." Small, but it's the habit that matters.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch6 §4</div>
+      <div class="log-text"><strong>Relative paths throughout, anchored by the .Rproj</strong><span>No absolute paths ever appear in any script — verified early, so it's never a surprise later when the project moves or is shared.</span></div>
+    </div>
+  </div>
+
+  <h3>Month 2–4 — The analysis takes shape, and so do the judgment calls</h3>
+
+  <p>By month two, the cleaning script is stable enough that a second script — <code>02_run_model.R</code> — begins to take shape. The scripts are numbered from the start (Chapter 6), which means their execution order is never ambiguous, even during weeks when both scripts are being edited simultaneously.</p>
+
+  <p>In month three, a genuine judgment call arrives. One state's revenue growth figure for a single year is implausibly high — three standard deviations above the panel mean. The instinct is to drop it. It looks like a data entry error, and removing it would smooth the results. Instead, Chapter 7's outlier protocol kicks in: investigate before acting. A search through state budget documents and a news archive turns up the explanation — a one-time intergovernmental transfer related to a centrally-sponsored scheme, genuine and documented, not a data entry error at all. The observation stays in the data, and the changelog gets a detailed entry explaining the investigation, the finding, and the decision to retain it. This entry will matter when a referee, months later, asks about precisely this data point.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch7 §5-6</div>
+      <div class="log-text"><strong>An outlier investigated, not dropped by instinct</strong><span>A state's revenue growth figure looks implausibly high for one year. Investigated against budget documents and news archives, confirmed as a genuine one-time transfer, kept — and documented in the changelog.</span></div>
+    </div>
+  </div>
+
+  <p>By month four, a third script — <code>03_make_figures.R</code> — is producing the tables and figures that will go into the paper. Occasionally, a change in <code>01_clean_data.R</code> (a recoded variable, a revised filter) requires re-running everything downstream. This is when Chapter 8's master script becomes genuinely useful rather than merely tidy: <code>run_all.R</code> gets written, containing nothing but three <code>source()</code> calls. From this point forward, one command regenerates every result from raw data. The script is not written on Day 1 — it's written when there are three scripts stable enough to chain together, exactly as Chapter 8 recommends.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch8</div>
+      <div class="log-text"><strong>run_all.R written once the three scripts stabilize</strong><span>Not from the very first day — written when 01_clean_data.R, 02_run_model.R, and 03_make_figures.R exist and are individually working.</span></div>
+    </div>
+  </div>
+
+  <h3>Month 5 — The fresh-clone test</h3>
+
+  <p>A week before the planned submission, Chapter 8's fresh-clone test is run for the first time — genuinely, on a different machine. The repository is cloned into an empty folder, <code>renv::restore()</code> runs, and then <code>Rscript run_all.R</code>.</p>
+
+  <p>It fails.</p>
+
+  <p>The error is in <code>03_make_figures.R</code>, line 47: a file path that reads <code>"/Users/anoop/Desktop/fiscal-project/output/figures/fig1.png"</code> instead of the relative <code>"output/figures/fig1.png"</code>. This absolute path has been sitting in the script since month two, working perfectly on the author's own machine, completely invisible until the project ran somewhere else. The fix takes thirty seconds. Without the fresh-clone test, this path would have shipped in the replication package, and the first person to try reproducing the results — likely a referee or a journal's data editor — would have hit an immediate, confusing failure.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch8 §5</div>
+      <div class="log-text"><strong>The fresh-clone test, run before submission</strong><span>A genuine test on a spare machine, a week before the deadline — catching one hard-coded path in a figure script that had gone unnoticed for months. Thirty seconds to fix. Would have been the first thing a referee saw.</span></div>
+    </div>
+  </div>
+
+  <div class="info">
+    <div class="info-label">Why the test catches things that careful coding doesn't</div>
+    <p>The hard-coded path wasn't carelessness — it was a quick fix typed during an interactive session in month two, while iterating on a figure layout, that was never revisited. This is the specific kind of error that's invisible during normal development (because it works on the machine where it was written) and only surfaces in a genuinely fresh environment. The test exists precisely because careful, conscientious researchers still accumulate small environment-specific assumptions over months of work.</p>
+  </div>
+
+  <h3>Month 6 — Submission and the automation question</h3>
+
+  <p>The paper is submitted with a data-and-code availability statement pointing directly to the GitHub repository. The repository is made public, and the README describes how to reproduce the results: clone, restore, run. Three verbs that work because six months of quiet, continuous discipline made them work.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch9</div>
+      <div class="log-text"><strong>No automation</strong><span>CAG data doesn't update on a predictable schedule frequent enough to justify Chapter 9's setup cost. Chapter 9's four-question checklist says no, and that's respected.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch3</div>
+      <div class="log-text"><strong>A public repository linked in the submission</strong><span>The paper's data-and-code availability statement points directly to the GitHub repository — Chapter 3's collaboration case made real, even for a solo-authored piece.</span></div>
+    </div>
+  </div>
+
+  <p>One deliberate omission: no automation. CAG State Finance Accounts data doesn't update on a regular, predictable schedule — new data appears irregularly, sometimes with revised historical figures that require re-examination rather than automatic ingestion. Chapter 9's four-question checklist asks whether the trigger is "regular and predictable," and here the honest answer is no. Automation would add complexity without adding reliability. The right tool at this scale is a calendar reminder to check for new data manually every few months — not a GitHub Actions workflow.</p>
+
+  <div class="file-tree">
+    <span class="folder">fiscal-connectedness-states/</span> <span class="desc">← the repository, as submitted</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span><br>
+    &nbsp;&nbsp;├── <span class="file">renv.lock</span><br>
+    &nbsp;&nbsp;├── <span class="file">run_all.R</span><br>
+    &nbsp;&nbsp;├── <span class="folder">data/</span> <span class="desc">raw/ and processed/</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span> <span class="desc">01_, 02_, 03_, with the changelog at the top of 01_</span><br>
+    &nbsp;&nbsp;├── <span class="folder">output/</span><br>
+    &nbsp;&nbsp;└── <span class="folder">paper/</span>
+  </div>
+
+  <h3>What made this project genuinely reproducible</h3>
+  <p>Not any single chapter's tool — the combination, applied consistently over six months rather than assembled hastily before submission. The fresh-clone test in month five only went smoothly (after one thirty-second fix) because Chapters 3, 5, 6, 7, and 8 had all been running quietly, continuously, since month one. A project that adopted all of these tools in the final week before submission — a common pattern — would have faced a far larger, far more stressful set of gaps to close under deadline pressure.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A building passes a fire inspection not because of what's done the morning the inspector arrives, but because fire safety was built into the wiring, the exits, and the alarm system from the start. The inspection is a verification, not a retrofit. The fresh-clone test works the same way.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: The Multi-Year Team Project →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 11 · Section 4</div>
+  <h2>Case Study 3: The Multi-Year Team Project</h2>
+  <p class="section-subtitle">A GST Council text-mining project — three collaborators, data that keeps growing, tooling at full intensity.</p>
+
+  <div class="case-header">
+    <div class="case-scale">Multi-Year / Team</div>
+    <div class="case-header-text"><strong>An ongoing project tracking policy language over time</strong><span>Three researchers, applying text analysis to GST Council meeting minutes as new minutes are periodically released, intended to support several papers over multiple years.</span></div>
+  </div>
+
+  <h3>What makes this project different</h3>
+
+  <p>Case Study 2 was one person, one dataset, one paper. This project is fundamentally different in three ways that each demand tooling Case Study 2 could skip: multiple people editing the same codebase simultaneously, a dataset that grows over time as new Council meeting minutes are released, and a pipeline slow enough that re-running everything from scratch on every change is genuinely costly. Each of these differences maps to a specific chapter's tools moving from "nice to have" to "necessary."</p>
+
+  <h3>Collaboration — branches and Pull Requests as daily practice</h3>
+
+  <p>With three researchers working asynchronously — one building the topic model, another developing a semantic-drift measure, a third handling data ingestion and cleaning — the solo-author's habit of committing directly to <code>main</code> would create constant conflicts. Instead, each collaborator works on a named branch: <code>anoop/topic-modeling</code>, <code>collaborator-a/semantic-drift</code>, <code>collaborator-b/data-ingestion</code>. This is Chapter 3's team workflow pattern, adopted from Day 1 rather than discovered painfully after the first overwritten commit.</p>
+
+  <p>Every merge into <code>main</code> goes through a Pull Request — no exceptions, even for small changes. This isn't bureaucracy; it's the team's asynchronous communication channel. A PR that changes how topic labels are assigned isn't just a code review — it's a conversation about methodology, conducted in writing, attached permanently to the exact code change it discusses. Six months later, when the team needs to remember <em>why</em> the labeling approach changed, the PR description and its comments are the record. No email thread to search through, no meeting notes to reconstruct from memory.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch3 §16</div>
+      <div class="log-text"><strong>Branch discipline from the start</strong><span>Each collaborator works on a named branch — Chapter 3's team workflow pattern, not the solo-author's direct-to-main habit from Case Study 2.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch3 §10</div>
+      <div class="log-text"><strong>Every merge goes through a Pull Request</strong><span>No exceptions, even for small changes — the team's shared, asynchronous review habit. PR discussions become the permanent methodological record.</span></div>
+    </div>
+  </div>
+
+  <h3>Documentation — the codebook as a coordination tool</h3>
+
+  <p>In Case Study 2, the codebook was a useful record. Here, it's load-bearing infrastructure. With three people touching the data, the codebook is the thing that prevents two collaborators from silently disagreeing about what a variable means. Early in the project, exactly this happens: one researcher codes a variable called <code>sentiment_score</code> as a continuous measure ranging from -1 to 1, while another assumes it's a discrete three-category classification (negative, neutral, positive). The disagreement surfaces during a PR review — which is precisely where it should surface, rather than months later when two analyses built on incompatible assumptions need to be reconciled.</p>
+
+  <p>The codebook gets updated in the same PR that resolves the disagreement, and the resolution itself is documented: continuous measure, range -1 to 1, computed via a specific method, with a cross-reference to the PR number where the decision was discussed. This is Chapter 7's codebook habit scaled up from a solo record-keeping exercise to a team coordination tool.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch7 §3</div>
+      <div class="log-text"><strong>A genuinely load-bearing codebook</strong><span>With three people touching the data, the codebook prevents collaborators from silently disagreeing about what a variable means — and the disagreement that proved this was caught in a PR review.</span></div>
+    </div>
+  </div>
+
+  <h3>The pipeline — when a master script stops being enough</h3>
+
+  <p>The topic-modeling step alone takes over an hour. For the first few months, the team uses a simple <code>run_all.R</code> master script (Chapter 8, Section 3), and the wait is tolerable — everyone runs the full pipeline only when needed, and works on individual scripts interactively the rest of the time. But as the project grows, the wait becomes genuinely disruptive: a collaborator tweaking a figure's color scheme shouldn't need to re-run an hour-long topic model that hasn't changed.</p>
+
+  <p>This is exactly the threshold Chapter 8, Section 4 described — the moment when a dependency-aware tool earns its added complexity. The team migrates to an R <code>targets</code> pipeline, which tracks which outputs depend on which inputs and only re-runs the steps whose inputs have actually changed. A figure-only change now takes seconds instead of an hour. The migration itself takes an afternoon and requires learning one new tool's syntax — a real cost, justified by the real time it saves across the remaining life of the project.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch8 §4</div>
+      <div class="log-text"><strong>A dependency-aware pipeline, not just a master script</strong><span>The topic-modeling step takes over an hour. A targets-based pipeline means a downstream figure change doesn't force an hour-long rerun — exactly the threshold Chapter 8 named as worth crossing.</span></div>
+    </div>
+  </div>
+
+  <h3>Automation — and the judgment calls it deliberately doesn't touch</h3>
+
+  <p>New GST Council meeting minutes are released periodically — not on a fixed schedule, but roughly quarterly. A GitHub Actions workflow checks for newly published minutes every quarter, downloads any new PDFs it finds, and opens a Pull Request with the new raw data added to <code>data/raw/</code>. Crucially, the workflow <em>opens</em> a PR — it doesn't merge it. A human still reviews the new data, checks that the PDF was parsed correctly, and merges only after inspection. This is Chapter 9's judgment-call boundary in action: the mechanical part (checking, downloading, filing) runs unattended, but the judgment part (is this data what we expected? does it parse correctly? does it change anything upstream?) stays with a person.</p>
+
+  <p>The automated check has failed twice in two years. Once, the GST Council website restructured its URL scheme, and the scraping script couldn't find the expected page. Once, a genuine network timeout caused the download to fail silently. Both times, Chapter 9's guardrails — specifically, a failure notification configured to email the team — meant the problem was known within a day, not discovered months later when someone happened to wonder why no new data had appeared. The cost of setting up those notifications was ten minutes. The cost of discovering a silent failure months late would have been far higher.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch4 + Ch9</div>
+      <div class="log-text"><strong>New minutes checked for automatically</strong><span>A GitHub Actions workflow checks quarterly for newly published minutes and opens a Pull Request with the new raw data — a human still reviews and merges it.</span></div>
+    </div>
+    <div class="log-entry">
+      <div class="log-chapter">Ch9 §5</div>
+      <div class="log-text"><strong>Failure notifications actually monitored</strong><span>The automated check has failed twice in two years — once from a website restructuring, once from a network issue. Both times, the team knew within a day.</span></div>
+    </div>
+  </div>
+
+  <h3>Dependencies — treated as visible decisions, not invisible drift</h3>
+
+  <p>In month eight, one collaborator updates <code>tidytext</code> to a newer version that changes how stop-word lists are handled — a change that subtly affects the topic model's output. Because <code>renv.lock</code> is committed alongside code and reviewed in Pull Requests, this update shows up as a visible, discussable change: a PR that modifies <code>renv.lock</code> alongside the code that depends on the new behavior. The team reviews it, tests it against the existing results, confirms the difference is acceptable, and merges — with a comment in the PR explaining why the update was made and what changed. Without this habit, the same update would have happened silently on one person's machine, producing subtly different results that might not be noticed until long after the discrepancy became difficult to trace.</p>
+
+  <div class="timeline-log">
+    <div class="log-entry">
+      <div class="log-chapter">Ch5</div>
+      <div class="log-text"><strong>renv.lock updates reviewed like any other change</strong><span>A collaborator's package update goes through the same Pull Request review as a code change — dependency changes are visible, discussable decisions, not silent background drift.</span></div>
+    </div>
+  </div>
+
+  <h3>Why this project needed everything Case Study 2 didn't</h3>
+  <p>Three people, a multi-year horizon, and recurring external data are exactly the conditions Chapter 10, Section 3 named as justifying full-intensity tooling. Nothing here is over-engineering — each addition solves a problem this specific project's scale actually creates: coordination (branches and PRs), a slow pipeline (dependency-aware tooling), shared variable definitions (a load-bearing codebook), and a recurring external trigger (automation with real guardrails). Every tool that Case Study 2 could skip, this project needed — not because more tools are always better, but because the problems they solve are real at this scale and absent at the smaller one.</p>
+
+  <div class="warning">
+    <div class="warning-label">What this project still doesn't need</div>
+    <p>Even at this scale, the team doesn't automate the topic-model interpretation itself — that stays a human judgment call, reviewed in each Pull Request, exactly matching Chapter 9's boundary between what's mechanical and what genuinely needs a person. Full-intensity tooling doesn't mean full automation. The tools handle coordination, consistency, and mechanical repetition; the research judgment stays with the researchers.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: What All Three Share →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 11 · Section 5</div>
+  <h2>What All Three Share</h2>
+  <p class="section-subtitle">Despite wildly different tooling intensity, one thing never changes across all three case studies.</p>
+
+  <p>The seminar talk uses almost none of this book's advanced tooling. The GST project uses nearly all of it, at full strength. What's identical across all three, regardless of scale, is the underlying posture toward the work.</p>
+
+  <h3>1. Raw data is never hand-edited</h3>
+  <p>In the three-day seminar project, the data arrives via an API script and is never opened in Excel. In the six-month working paper, CAG data sits in <code>data/raw/</code>, untouched, with every transformation happening in <code>01_clean_data.R</code>. In the multi-year team project, new Council minutes are downloaded by an automated workflow into the same <code>data/raw/</code> folder, and no team member edits them directly. The scale of the project changes; the rule doesn't. And the reason the rule doesn't change is that the cost of violating it — a hand-edit that can't be reproduced, a transformation that leaves no trace — is exactly the same whether the project lasts three days or three years.</p>
+
+  <h3>2. Every non-obvious decision gets a one-line explanation</h3>
+  <p>In the seminar project, this is a comment in the script: <code># Using per-capita figures — absolute revenue misleading given state size differences</code>. In the working paper, it's a changelog entry: <em>"Excluded Lakshadweep — fewer than 3 years of comparable data."</em> In the team project, it's a Pull Request description explaining why the topic-labeling approach changed. The format scales — a comment, a changelog, a PR discussion — but the underlying commitment doesn't: no decision affecting the data or the results is allowed to exist only in someone's head.</p>
+
+  <h3>3. Nothing is trusted until it's been checked</h3>
+  <p>The seminar project runs its script top-to-bottom in a fresh session before the talk — a two-minute check that catches console-only variables. The working paper runs a full fresh-clone test on a spare machine, catching a hard-coded path that had been invisible for months. The team project runs continuous PR reviews where every change is read by at least one person who didn't write it, catching a variable-definition disagreement before it contaminated two separate analyses. The rigor scales with the stakes, but the principle — that no result ships without at least one form of independent verification — is constant.</p>
+
+  <h3>4. The tooling serves the judgment, not the reverse</h3>
+  <p>The seminar project skips renv, a full folder template, and automation — not out of ignorance but out of an honest assessment that three days doesn't justify the setup cost. The working paper skips automation because the data doesn't update predictably enough to warrant it. The team project uses automation for data ingestion but deliberately stops it at the boundary of interpretation — topic-model results are reviewed by a person in every PR, never accepted automatically. In each case, the researcher asked "does this tool solve a problem this project actually has?" and answered honestly. The discipline is in the asking, not in the answering "yes" every time.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A field surgeon and a hospital's full surgical team follow the same core sterile-technique principles, even though one operates with a fraction of the other's equipment. The equipment scales with circumstance; the underlying discipline doesn't.</p>
+  </div>
+
+  <p>This is the actual claim of the whole book, restated one last time: the specific tools in Chapters 3 through 9 are means, sized to fit the project in front of you. The disciplines from Chapters 1, 7, and 10 — care about your own trustworthiness, documented judgment, honest scale-matching — are the constant underneath all of them.</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: Closing →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 11 · Section 6</div>
+  <h2>Closing</h2>
+  <p class="section-subtitle">Eleven chapters, one closing thought.</p>
+
+  <p>This book opened with a Tuesday night, three days before a deadline, eleven files named some variation of <code>FINAL</code>, and no way to know which one was actually correct. Everything since then — the terminal, Git, APIs, environments, folder structures, documentation habits, pipelines, automation, and finally this chapter's honest calibration of when to use which — has been aimed at making sure that scene never has to happen to you again.</p>
+
+  <p>None of it makes the actual research easier. The theory is still hard. The identification strategy still needs to be right. The writing still has to be clear. What changes is that the mechanics underneath all of that — the part that used to quietly eat evenings, sleep, and trust — stop being where the difficulty lives.</p>
+
+  <div class="note">
+    <div class="note-label">Where to go next</div>
+    <p>Not further into this book — there isn't more of it. The next step is your own next project, started with Chapter 10's template, sized honestly using this chapter's case studies as a guide, and built with the quiet confidence that if a referee, a co-author, or your own future self ever asks "can you show me exactly how you got this number," the answer is already sitting in a repository, waiting.</p>
+  </div>
+
+  <p style="margin-top:2rem; font-style:italic; color:var(--text-muted); text-align:center;">— End of book —</p>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn book-complete-btn" href="index.html">🎉 Book Complete — Back to Contents</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 6;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-10-building-your-own-workflow.html">← Ch 10: Building Your Own Efficient Workflow</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="index.html">🎉 Finish & Contents →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 8: Reproducible Analysis Pipelines</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  .pipeline-diagram { display:flex; flex-direction:column; gap:0.5rem; margin:1.5rem 0; }
+  .pipeline-node { display:flex; align-items:center; gap:0.8rem; }
+  .pipeline-box { background:var(--surface); border:2px solid var(--border); border-radius:8px; padding:0.6rem 1rem; font-family:var(--font-code); font-size:0.85rem; flex:1; }
+  .pipeline-box.script { border-color:var(--purple); background:var(--purple-light); }
+  .pipeline-box.data { border-color:var(--accent); background:var(--accent-light); }
+  .pipeline-down-arrow { text-align:center; color:var(--text-muted); font-size:1.2rem; margin-left:1.5rem; }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-07-data-cleaning-documentation.html" title="Chapter 7: Data Cleaning & Documentation Habits">← Prev</a>
+  <span class="book-nav-title">Chapter 8 of 11: Reproducible Analysis Pipelines</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-09-automation.html" title="Chapter 9: Automation">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 8</div>
+    <h1>Reproducible Analysis Pipelines</h1>
+    <p>One command, from raw data to final figure</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> The Problem</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> What "Reproducible" Actually Means</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> The Master Script Pattern</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Thinking in Dependencies</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> The Fresh-Clone Test</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> A Complete Pipeline, End to End</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> When Pipelines Get Slow</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> Toolkit & Reference</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 8 · Section 1</div>
+  <h2>The Problem</h2>
+  <p class="section-subtitle">Numbered scripts are only half the answer. Someone still has to run them, in order, correctly, by hand.</p>
+
+  <p>Chapter 6 introduced numbered scripts — <code>01_clean_data.R</code>, <code>02_run_model.R</code>, <code>03_make_figures.R</code> — specifically so their order would never be ambiguous. But numbering alone doesn't guarantee anyone actually runs them in that order, every time, without skipping a step or forgetting to re-run an earlier one after a late change.</p>
+
+  <h3>The failure mode this chapter prevents</h3>
+  <p>You update <code>01_clean_data.R</code> to fix a bug in how missing values were handled (Chapter 7). You re-run it. But you forget that <code>02_run_model.R</code> and <code>03_make_figures.R</code> depend on that output too — and they still hold results from the old, buggy version, because you didn't think to re-run them. Your final figure and your underlying data are now quietly out of sync, and nothing about the file listing tells you so.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Renovating a house room by room, but forgetting that fixing the plumbing in the kitchen also required updating a pipe that runs through the bathroom. Each room looks finished on its own — the inconsistency only shows up later, and only if someone happens to check both rooms together.</p>
+  </div>
+
+  <h3>What a pipeline actually buys you</h3>
+  <p>A <strong>pipeline</strong> is a single command that runs your entire project's scripts in the correct order, every time, without relying on anyone's memory of what depends on what. Change something upstream, run the pipeline once, and every downstream result updates automatically and consistently.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What specific failure does a pipeline prevent that numbered scripts alone don't?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Scripts running in the wrong programming language</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Forgetting to re-run downstream scripts after an upstream one changes, leaving results out of sync</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Git merge conflicts</div>
+    </div>
+    <div class="kc-explanation">Numbering tells you the correct order, but nothing forces every script to actually be re-run when an earlier one changes. A pipeline automates that entire chain.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: What "Reproducible" Actually Means →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 8 · Section 2</div>
+  <h2>What "Reproducible" Actually Means</h2>
+  <p class="section-subtitle">A precise bar, not a vague aspiration.</p>
+
+  <h3>The test</h3>
+  <p>A pipeline is reproducible if a stranger — or you, eighteen months from now — can take your raw data and your code, run one command, and get exactly your reported results, with no manual steps, no undocumented clicks, and no tribal knowledge required.</p>
+
+  <p>This connects directly to Chapter 2's Section 6: a script that only works when run cell-by-cell, in a specific order someone has to remember, already fails this test — even if every individual line of code is correct.</p>
+
+  <h3>Three properties worth naming explicitly</h3>
+  <p><strong>Deterministic</strong> — running the pipeline twice, on the same inputs, produces the same outputs. (A model that uses randomness, like a bootstrap or cross-validation split, needs an explicitly set random seed to satisfy this — otherwise "the same code" can quietly produce different numbers each run.)</p>
+  <p><strong>Ordered automatically</strong> — the pipeline itself enforces the correct sequence from Chapter 6, rather than depending on a human running scripts in the right order from memory.</p>
+  <p><strong>Complete</strong> — every output your paper cites — every table, every figure, every reported coefficient — can be traced back through the pipeline to the raw data and the exact steps that produced it. Nothing exists only in a person's head or a one-off interactive session that was never saved as a script.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A recipe is reproducible if a different cook, in a different kitchen, using the same ingredients, ends up with the same dish — not because they're skilled improvisers, but because the recipe itself leaves nothing important unstated.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Reproducible isn't the same as correct</div>
+    <p>A pipeline can be perfectly reproducible and still contain a methodological error — reproducibility guarantees you can regenerate a result, not that the result is right. It's a necessary foundation for catching and fixing errors, not a substitute for careful thinking about the analysis itself.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: The Master Script Pattern →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 8 · Section 3</div>
+  <h2>The Master Script Pattern</h2>
+  <p class="section-subtitle">The simplest possible pipeline — and often all a solo researcher actually needs.</p>
+
+  <h3>The idea</h3>
+  <p>A <strong>master script</strong> — often called <code>run_all.R</code> or <code>main.R</code> — does nothing but call your numbered scripts from Chapter 6, in order, one after another. It contains no analysis of its own; it's purely a conductor.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">run_all.R</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># Master script — runs the entire pipeline, in order</span><br>
+<span class="comment"># Run this single file to regenerate every result from scratch</span><br><br>
+<span class="cmd">source</span>(<span class="string">"code/01_clean_data.R"</span>)<br>
+<span class="cmd">source</span>(<span class="string">"code/02_run_model.R"</span>)<br>
+<span class="cmd">source</span>(<span class="string">"code/03_make_figures.R"</span>)<br><br>
+<span class="cmd">cat</span>(<span class="string">"Pipeline complete. Check output/ for results.\n"</span>)
+    </div>
+  </div>
+
+  <p>Running the entire project now takes one line, from a fresh terminal (Chapter 2), inside your project's environment (Chapter 5):</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">run_all.R</span>
+    </div>
+  </div>
+
+  <h3>Building yours, step by step</h3>
+  <p>If you already have Chapter 6's numbered scripts working individually, building <code>run_all.R</code> is a ten-minute task. Here's the actual sequence:</p>
+
+  <p><strong>Step 1: Verify each script runs standalone.</strong> Before chaining them, each script must work on its own — reading its inputs from the expected location and writing its outputs where the next script expects them. Run each one separately, in a fresh R session (<code>Ctrl+Shift+F10</code> in RStudio to restart), using <code>source("code/01_clean_data.R")</code>. If a script only works when run after manually executing certain lines in the console, it isn't ready to be part of a pipeline yet — fix that first.</p>
+
+  <p><strong>Step 2: Create the master script.</strong> In your project root (not inside <code>code/</code>), create <code>run_all.R</code> with nothing but <code>source()</code> calls, in order. Resist the temptation to add analysis code to this file — it's a conductor, not a performer.</p>
+
+  <p><strong>Step 3: Test from the terminal.</strong> Close RStudio entirely and run the pipeline from a fresh terminal, exactly as a collaborator or a referee would:</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — testing the pipeline</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cd</span> <span class="string">~/fiscal-connectedness-project</span><br>
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">run_all.R</span><br>
+      <span class="output">Loading required package: dplyr</span><br>
+      <span class="output">Cleaning 28 states × 15 years...</span><br>
+      <span class="output">Running VAR model...</span><br>
+      <span class="output">Generating 4 figures...</span><br>
+      <span class="output">Pipeline complete. Check output/ for results.</span>
+    </div>
+  </div>
+
+  <p>If this runs without error and produces the expected files in <code>output/</code>, your pipeline works. If it fails, the error message will point you to the exact script and line where the chain broke — which is precisely the diagnostic value of running from a terminal rather than interactively.</p>
+
+  <h3>Why this simple pattern goes a long way</h3>
+  <p>It directly satisfies all three properties from Section 2: order is enforced by the file itself, not memory; running it twice produces the same results (assuming random seeds are set); and every output is traceable, because nothing runs outside this chain.</p>
+
+  <div class="pipeline-diagram">
+    <div class="pipeline-node"><div class="pipeline-box script">run_all.R</div></div>
+    <div class="pipeline-down-arrow">↓ calls</div>
+    <div class="pipeline-node"><div class="pipeline-box script">01_clean_data.R</div><div class="pipeline-box data">→ data/processed/</div></div>
+    <div class="pipeline-down-arrow">↓ then</div>
+    <div class="pipeline-node"><div class="pipeline-box script">02_run_model.R</div><div class="pipeline-box data">→ output/tables/</div></div>
+    <div class="pipeline-down-arrow">↓ then</div>
+    <div class="pipeline-node"><div class="pipeline-box script">03_make_figures.R</div><div class="pipeline-box data">→ output/figures/</div></div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">Set your random seed, once, near the top</div>
+    <p>If any script uses randomness — a bootstrap, a train/test split, a simulation — add <code>set.seed(123)</code> (any fixed number works) near the top of that script. Without it, "reproducible" silently breaks: the same code can produce slightly different numbers on every run.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Thinking in Dependencies →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 8 · Section 4</div>
+  <h2>Thinking in Dependencies</h2>
+  <p class="section-subtitle">A brief look at a more powerful idea, for when projects grow large.</p>
+
+  <h3>The limitation of the master script</h3>
+  <p>The master script from Section 3 always re-runs everything, start to finish — even if you only changed the very last figure-making step. For a project that takes seconds to run, this doesn't matter. For a project where <code>02_run_model.R</code> takes forty minutes, re-running it just to tweak a figure's color scheme is wasted time.</p>
+
+  <h3>Dependency-aware tools</h3>
+  <p>Tools like R's <strong>targets</strong> package (or <strong>make</strong>, its much older cross-language ancestor) solve this by tracking which outputs depend on which inputs, and only re-running the steps whose inputs have actually changed. Change the figure script, and only the figure step re-runs — the forty-minute model step is skipped, because its inputs haven't changed since last time.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A spreadsheet only recalculates the cells affected by whatever you just changed, not the entire sheet from scratch every time. Dependency-aware pipeline tools bring that same selective recalculation to a multi-script research project.</p>
+  </div>
+
+  <h3>What the difference looks like in practice</h3>
+  <p>Consider a project with three steps: cleaning (fast, 10 seconds), modeling (slow, 40 minutes), and figure-making (fast, 15 seconds). You've just changed a color scheme in the figure script — nothing upstream has changed.</p>
+
+  <p><strong>With a master script (<code>run_all.R</code>):</strong> all three steps run. Total time: ~41 minutes. The 40-minute model step was entirely wasted — it produces the exact same output it produced last time, because its inputs haven't changed.</p>
+
+  <p><strong>With a dependency-aware tool (<code>targets</code>):</strong> the tool checks what changed, sees that only the figure script was modified, and runs only that step. Total time: ~15 seconds. The modeling step is skipped automatically, because the tool knows its inputs are identical to the last run.</p>
+
+  <p>For a project where you run the pipeline ten times a week while iterating on figures, the master-script approach costs you roughly six and a half hours of unnecessary model runs per week. The dependency-aware approach costs you an afternoon of learning <code>targets</code> syntax, then saves that time every week afterward. The break-even point is clear — and it's the kind of cost-benefit calculation Chapter 10 will formalize into a general principle.</p>
+
+  <h3>Is this worth learning right now?</h3>
+  <p>For most solo or small-team projects where the full pipeline runs in under a minute or two, the master script pattern from Section 3 is entirely sufficient, and considerably simpler to set up and explain to a collaborator. Dependency-aware tools earn their added complexity mainly when a project's slowest step becomes genuinely painful to re-run unnecessarily — a threshold worth recognizing when you hit it, rather than something to set up preemptively on every project.</p>
+
+  <p>A practical rule of thumb: if you've caught yourself commenting out the slow step in <code>run_all.R</code> more than twice in a week to avoid waiting, it's time to look at <code>targets</code>. The commenting-out habit is a signal that you've crossed the threshold — and it introduces its own risk, because eventually you'll forget to uncomment before a final run.</p>
+
+  <div class="info">
+    <div class="info-label">A middle ground worth knowing about</div>
+    <p>A simpler intermediate step, before adopting a full dependency-tracking tool: comment out the slow steps in your master script temporarily while iterating on a fast one, then uncomment them before a final, complete run. Not elegant, but pragmatic, and requires no new tooling. But notice the risk: this works only as long as you remember to uncomment everything before the final run. If you find yourself doing this regularly, it's a sign the project has grown past what the master-script pattern handles comfortably.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What problem do dependency-aware tools like targets solve that a simple master script doesn't?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">They make code run in a different programming language</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">They skip re-running steps whose inputs haven't changed, saving time on slow pipelines</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">They automatically fix bugs in your analysis</div>
+    </div>
+    <div class="kc-explanation">A master script always reruns everything from scratch; dependency-aware tools track what actually changed and skip unaffected steps, which matters once a pipeline has genuinely slow stages.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: The Fresh-Clone Test →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 8 · Section 5</div>
+  <h2>The Fresh-Clone Test</h2>
+  <p class="section-subtitle">The single best way to know whether your pipeline is actually reproducible, rather than just reproducible-in-theory.</p>
+
+  <h3>The test itself</h3>
+  <p>Delete your project entirely from your computer — or better, use a completely different machine — and rebuild it using only what's stored on GitHub. If your pipeline runs cleanly from that point to your final results, it's genuinely reproducible. If it fails, it just told you exactly where the gap is.</p>
+
+  <h3>Walking through it, command by command</h3>
+  <p>This is what the test actually looks like in a terminal. You can run this right now on your own project — it takes five minutes and will teach you more about your project's real reproducibility state than reading about the concept ever will.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — the fresh-clone test</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="comment"># Step 1: Clone into a completely fresh folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd</span> <span class="string">/tmp</span><br>
+      <span class="prompt">$</span> <span class="cmd">git clone</span> <span class="string">https://github.com/your-username/your-project.git</span><br>
+      <span class="output">Cloning into 'your-project'...</span><br><br>
+      <span class="comment"># Step 2: Enter the project and restore the environment</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd</span> <span class="string">your-project</span><br>
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="flag">-e</span> <span class="string">"renv::restore()"</span><br>
+      <span class="output">* Installing packages from renv.lock...</span><br>
+      <span class="output">* dplyr [1.1.4] ... installed</span><br>
+      <span class="output">* ggplot2 [3.5.1] ... installed</span><br><br>
+      <span class="comment"># Step 3: Run the pipeline — this is the moment of truth</span><br>
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">run_all.R</span><br><br>
+      <span class="comment"># Step 4: Check — are the expected files in output/?</span><br>
+      <span class="prompt">$</span> <span class="cmd">ls</span> <span class="string">output/figures/</span><br>
+      <span class="output">fig1_connectedness.png   fig2_heatmap.png</span>
+    </div>
+  </div>
+
+  <p>If Step 3 completes without error and Step 4 shows the expected files, your project is genuinely reproducible. If Step 3 fails, the error message is the diagnostic — and it will fall into one of the categories below.</p>
+
+  <h3>What this test tends to reveal</h3>
+  <p>Each of these is a real, common failure mode — not hypothetical — and each maps directly to a specific chapter's habit:</p>
+
+  <p><strong>A missing data file.</strong> The pipeline fails at <code>01_clean_data.R</code> with <em>"cannot open file 'data/raw/cag_data.csv': No such file or directory."</em> The file lives on your laptop but was never committed to Git — perhaps it was too large, or you added it to <code>.gitignore</code> accidentally. The fix: either commit the file, or add a documented download step (a script that fetches it via an API, or a README instruction pointing to the source).</p>
+
+  <p><strong>A missing package.</strong> The pipeline fails with <em>"there is no package called 'sna'"</em> — a package you installed months ago, outside of renv's tracking, that your scripts depend on. It exists on your machine but not in <code>renv.lock</code>. The fix: <code>renv::snapshot()</code> to capture it, then commit the updated lock file.</p>
+
+  <p><strong>A hard-coded absolute path.</strong> The pipeline fails with an error pointing to <code>/Users/anoop/Desktop/...</code> — an absolute path (Chapter 6, Section 4) that only exists on your specific machine. On the fresh clone, that path doesn't exist. The fix: change it to a relative path, anchored by the project root.</p>
+
+  <p><strong>A manual step that was never scripted.</strong> The pipeline runs but produces different numbers than your paper reports. Something in between — a hand-edited cell, a copy-pasted value, a filter applied interactively in the console but never saved to a script — was part of the "real" workflow but isn't captured in the pipeline. This is the most insidious gap, because it doesn't produce an error message — just quietly wrong results.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A fire drill doesn't just check whether a building has an evacuation plan on paper — it checks whether the plan actually works when followed exactly, under real conditions. The fresh-clone test is a fire drill for your research pipeline.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">When to run this</div>
+    <p>Before submitting a paper, before sharing a repository with a co-author for the first time, and periodically throughout a long project — not just once at the very end, when a discovered gap is most expensive to fix. A useful habit: run it once a month during active development. The earlier a gap is caught, the easier it is to remember what the missing piece was and how to fix it.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: A Complete Pipeline →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 8 · Section 6</div>
+  <h2>A Complete Pipeline, End to End</h2>
+  <p class="section-subtitle">Every chapter so far, working together in one project.</p>
+
+  <div class="file-tree">
+    <span class="folder">fiscal-connectedness-project/</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span> <span class="desc">← Ch. 6 — what this is, how to run it</span><br>
+    &nbsp;&nbsp;├── <span class="file">.gitignore</span> <span class="desc">← Ch. 3</span><br>
+    &nbsp;&nbsp;├── <span class="file">renv.lock</span> <span class="desc">← Ch. 5 — exact package versions</span><br>
+    &nbsp;&nbsp;├── <span class="file">run_all.R</span> <span class="desc">← Ch. 8 — the pipeline itself</span><br>
+    &nbsp;&nbsp;├── <span class="folder">data/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="folder">raw/</span> <span class="desc">← Ch. 6 — never hand-edited</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="folder">processed/</span> <span class="desc">← Regenerated by 01_clean_data.R</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">01_clean_data.R</span> <span class="desc">← Ch. 7 — documented cleaning</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">02_run_model.R</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">03_make_figures.R</span><br>
+    &nbsp;&nbsp;└── <span class="folder">output/</span> <span class="desc">← Fully regenerated by the pipeline</span>
+  </div>
+
+  <p>Walking through what happens when someone — a collaborator, a referee, or you in a year — runs this project from scratch:</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>git clone</strong> the repository (Chapter 3). They now have every file, and the full commit history behind each one.</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content">Open the <code>.Rproj</code> file (Chapter 6). Working directory and relative paths are correctly anchored immediately.</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>renv::restore()</strong> (Chapter 5). Every package installs at the exact version used originally.</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Rscript run_all.R</strong> (this chapter). <code>01_clean_data.R</code> reads raw data, applies documented transformations (Chapter 7), and writes to <code>data/processed/</code>. <code>02_run_model.R</code> and <code>03_make_figures.R</code> follow automatically, in order.</div></div>
+    <div class="step"><div class="step-num">5</div><div class="step-content">The exact tables and figures cited in the paper now sit in <code>output/</code> — produced by this run, on this machine, not copied from anywhere.</div></div>
+  </div>
+
+  <h3>Tracing a number from the paper back to raw data</h3>
+  <p>This is the real test of a pipeline's completeness — not just "does it run" but "can I trace a specific reported number all the way back to the raw data?"</p>
+  <p>Say a referee asks: "Table 2 reports an average fiscal connectedness index of 0.37 for southern states. Where does that number come from?" In a well-built pipeline, the trace is mechanical:</p>
+
+  <p><strong>Table 2</strong> lives in <code>output/tables/table2.tex</code>, generated by <code>03_make_figures.R</code>, line 84.<br>
+  Line 84 reads from a summary object created by <code>02_run_model.R</code>, which runs the VAR model on the cleaned panel stored in <code>data/processed/cag_panel_clean.csv</code>.<br>
+  That cleaned panel was produced by <code>01_clean_data.R</code>, which reads from <code>data/raw/cag_data.csv</code> — the untouched original — and applies the documented transformations from Chapter 7, including the Lakshadweep exclusion and the outlier investigation, each recorded in the script's changelog header.</p>
+
+  <p>Every link in this chain is a file that exists in the repository, produced by a script that exists in the repository, with no step that happened in someone's head or in an interactive session that was never saved. That is what a complete pipeline looks like in practice — not just a script that runs, but a chain of evidence that can be followed.</p>
+
+  <div class="note">
+    <div class="note-label">This is the payoff</div>
+    <p>Every individual chapter so far solved one piece of this. None of them alone gets you here — it's the combination that turns "trust me, it worked on my machine" into "run this one command and see for yourself." Chapter 3 preserved the history, Chapter 5 locked the dependencies, Chapter 6 organized the files, Chapter 7 documented the decisions — and this chapter's pipeline is the thread that runs through all of them, making the whole thing executable rather than merely well-intentioned.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: When Pipelines Get Slow →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 8 · Section 7</div>
+  <h2>When Pipelines Get Slow</h2>
+  <p class="section-subtitle">Practical patterns for a pipeline that's becoming a genuine time cost.</p>
+
+  <h3>Cache expensive intermediate results</h3>
+  <p>If a step takes a long time — a large model fit, a slow simulation — save its result to disk (an <code>.rds</code> file in R is a good fit), and have later steps load that saved result rather than recomputing it every single pipeline run. The pattern is simple: check whether the cached result already exists; if it does, load it; if it doesn't, run the computation and save it. Just remember to delete or regenerate the cache when the underlying code actually changes — a stale cache is worse than no cache, because it silently uses old results while everything around it has moved on.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R — a simple caching pattern</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="cmd">if</span> (<span class="cmd">file.exists</span>(<span class="string">"data/processed/model_result.rds"</span>)) {<br>
+      &nbsp;&nbsp;<span class="cmd">model_result</span> <- <span class="cmd">readRDS</span>(<span class="string">"data/processed/model_result.rds"</span>)<br>
+      } <span class="cmd">else</span> {<br>
+      &nbsp;&nbsp;<span class="cmd">model_result</span> <- <span class="cmd">run_slow_model</span>(data) <span class="comment"># Only runs if no cache exists</span><br>
+      &nbsp;&nbsp;<span class="cmd">saveRDS</span>(model_result, <span class="string">"data/processed/model_result.rds"</span>)<br>
+      }
+    </div>
+  </div>
+
+  <h3>Split the pipeline into stages you run separately, deliberately</h3>
+  <p>Not every run needs to touch every stage. A common, low-effort pattern is separate scripts you invoke individually while iterating (<code>Rscript code/03_make_figures.R</code> alone, while tweaking a plot), reserving the full <code>run_all.R</code> for final, complete runs — before a submission, or after a substantive change upstream.</p>
+
+  <div class="warning">
+    <div class="warning-label">Cache invalidation — the one thing to get right</div>
+    <p>A cached result is only valid as long as the code that produced it hasn't changed. If you update <code>02_run_model.R</code> to use a different specification but forget to delete the cached <code>model_result.rds</code>, the pipeline will happily load the old result and produce figures from a model you no longer intend to use. The simplest safeguard: before any final, complete pipeline run — and certainly before submission — delete the entire <code>data/processed/</code> folder and re-run from scratch. Caching is a convenience for daily iteration, not a substitute for periodic full runs.</p>
+  </div>
+
+  <h3>Know when it's time for a dependency-aware tool</h3>
+  <p>If you find yourself manually tracking "which steps do I need to re-run today" in your head, that's precisely the bookkeeping Section 4's dependency-aware tools automate. It's a reasonable, deliberate upgrade once a project reaches that point — not something to adopt by default on day one.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A restaurant kitchen preps ingredients that take a long time — stocks, sauces — well ahead of service, then assembles dishes quickly from those prepared components. Caching a slow pipeline step is the same idea: do the expensive work once, reuse it many times.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: Toolkit & Reference →</button>
+  </div>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 8 · Section 8</div>
+  <h2>Toolkit & Reference</h2>
+  <p class="section-subtitle">Everything from this chapter, in one place — and the close of Part III.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">run_all.R — the minimal template</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># Master pipeline script</span><br>
+<span class="cmd">set.seed</span>(<span class="flag">123</span>) <span class="comment"># Fixed seed — any randomness stays reproducible</span><br><br>
+<span class="cmd">source</span>(<span class="string">"code/01_clean_data.R"</span>)<br>
+<span class="cmd">source</span>(<span class="string">"code/02_run_model.R"</span>)<br>
+<span class="cmd">source</span>(<span class="string">"code/03_make_figures.R"</span>)<br><br>
+<span class="cmd">cat</span>(<span class="string">"Pipeline complete.\n"</span>)
+    </div>
+  </div>
+
+  <h3>The reproducibility checklist</h3>
+  <p>✦ Does <code>Rscript run_all.R</code> run the entire project, start to finish, with zero manual steps?<br>
+     ✦ Does every source of randomness have a fixed seed?<br>
+     ✦ Would the project survive Section 5's fresh-clone test?<br>
+     ✦ Can every number in the paper be traced back to a specific line in a specific script?</p>
+
+  <h3>The three pillars, completed</h3>
+  <div class="flow">
+    <div class="flow-box"><strong>Chapter 3</strong><small>History<br>(Git)</small></div>
+    <div class="flow-arrow">+</div>
+    <div class="flow-box"><strong>Chapter 5</strong><small>Dependencies<br>(renv)</small></div>
+    <div class="flow-arrow">+</div>
+    <div class="flow-box highlight"><strong>Chapters 6–8</strong><small>Structure & pipeline<br>(this Part)</small></div>
+  </div>
+
+  <p>This closes Part III. Every chapter from here has been building toward a single outcome: a project that anyone — a co-author, a referee, or you in eighteen months — can pick up, run, and trust. Part IV shifts focus to two newer additions to a researcher's toolkit: working responsibly with AI tools, and automating recurring tasks like the data-refresh pipelines this chapter's API-fed World Bank example (Chapter 4) hinted at.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>Add a <code>run_all.R</code> to your current project this week, even if it's just three <code>source()</code> lines. Then actually run the fresh-clone test from Section 5 once, honestly — it will tell you more about your project's real reproducibility than anything else in this chapter.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-09-automation.html">Next Chapter: Automation →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 8;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-07-data-cleaning-documentation.html">← Ch 7: Data Cleaning & Documentation Habits</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-09-automation.html">Ch 9: Automation →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

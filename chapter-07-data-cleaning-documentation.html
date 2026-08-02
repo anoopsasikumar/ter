@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 7: Data Cleaning & Documentation Habits</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.4rem 0; }
+  .compare-card { border:1.5px solid var(--border); border-radius:10px; padding:1.1rem; background:var(--surface); }
+  .compare-card h4 { font-size:0.98rem; margin-bottom:0.5rem; }
+  .compare-card p { font-size:0.85rem; color:var(--text-muted); margin-bottom:0; }
+  .compare-card.good-card { border-color:var(--accent); }
+  .compare-card.bad-card { border-color:#f85149; }
+
+  .codebook-table { width:100%; border-collapse:collapse; margin:1.2rem 0; font-size:0.85rem; }
+  .codebook-table th { background:var(--code-bg); color:var(--code-text); text-align:left; padding:0.6rem 0.8rem; font-family:var(--font-code); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.04em; }
+  .codebook-table td { padding:0.6rem 0.8rem; border-bottom:1px solid var(--border); background:var(--surface); }
+  .codebook-table tr:last-child td { border-bottom:none; }
+  .codebook-table td:first-child { font-family:var(--font-code); font-weight:600; color:var(--purple); }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+    .compare-grid{grid-template-columns:1fr}
+    .codebook-table { font-size:0.75rem; }
+    .codebook-table th, .codebook-table td { padding:0.4rem; }
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-06-project-file-organization.html" title="Chapter 6: Project & File Organization">← Prev</a>
+  <span class="book-nav-title">Chapter 7 of 11: Data Cleaning & Documentation Habits</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-08-reproducible-analysis-pipelines.html" title="Chapter 8: Reproducible Analysis Pipelines">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 7</div>
+    <h1>Data Cleaning & Documentation Habits</h1>
+    <p>Making every judgment call recoverable</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> The Problem</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> What "Cleaning" Actually Covers</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> Writing a Codebook</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Documenting Every Transformation</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> Handling Missing Data</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> Outliers: Detect, Decide, Document</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> A Cleaning Script Template</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> Toolkit & Reference</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 7 · Section 1</div>
+  <h2>The Problem</h2>
+  <p class="section-subtitle">The most consequential decisions in a research project often leave no trace at all.</p>
+
+  <p>Chapter 6 established a rule: raw data is never hand-edited, every transformation happens in code. This chapter is about what happens <em>inside</em> that code — because "I did it in a script instead of Excel" is necessary but not sufficient. A script that quietly drops 200 rows with no comment explaining why is barely more transparent than doing it by hand.</p>
+
+  <h3>The decisions that vanish</h3>
+  <p>Every real dataset forces judgment calls: What counts as a missing value here — a blank cell, a "-999", a "N/A" string? Is this negative revenue figure a data entry error or a genuine number? Should this clearly implausible outlier be dropped, capped, or kept? None of these have a single universally correct answer — they require a researcher's judgment, made once, at a specific moment, for specific reasons.</p>
+
+  <p>The trouble isn't making these calls. It's that they're usually made silently — in your head, briefly, then forgotten — leaving no record for a referee, a co-author, or your own future self to find, question, or defend.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A judge's ruling isn't just a verdict — it comes with a written opinion explaining the reasoning, so the decision can be reviewed, understood, and if necessary, challenged. A data cleaning decision without documentation is a verdict with no opinion attached: the outcome is visible, but the reasoning is gone.</p>
+  </div>
+
+  <h3>Where this connects to Chapter 1</h3>
+  <p>The spreadsheet case study from Chapter 1 wasn't really about a formula error — formulas can be checked. The deeper risk in that story is the same one this chapter addresses: a data-processing decision made once, embedded invisibly in a result, with no accessible record of what was decided or why. Documentation is what keeps that risk from compounding silently over the life of a project.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why isn't "I cleaned the data in a script, not by hand" enough on its own?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Scripts are always slower than manual editing</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">A script can still make undocumented judgment calls that leave no explanation for why a decision was made</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Scripts can't handle missing data</div>
+    </div>
+    <div class="kc-explanation">Using a script instead of hand-editing preserves reproducibility (the same steps run identically every time), but doesn't automatically explain the reasoning behind those steps — that requires deliberate documentation.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: What "Cleaning" Actually Covers →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 7 · Section 2</div>
+  <h2>What "Cleaning" Actually Covers</h2>
+  <p class="section-subtitle">A wider net than it might first appear.</p>
+
+  <p>"Data cleaning" often conjures a narrow image — removing a few blank cells. In practice it covers a much broader set of operations, each with its own documentation needs:</p>
+
+  <p>✦ <strong>Recoding</strong> — converting "Y"/"N" to 1/0, or collapsing twenty survey response categories into five.<br>
+     ✦ <strong>Filtering</strong> — dropping rows that don't belong: duplicate entries, out-of-scope years, excluded regions.<br>
+     ✦ <strong>Merging</strong> — combining two datasets by a shared key (state name, year, ID), where mismatches or duplicates can silently multiply or lose rows.<br>
+     ✦ <strong>Handling missing values</strong> — deciding what a blank actually means, and what to do about it (Section 5).<br>
+     ✦ <strong>Handling outliers</strong> — deciding whether an extreme value is real, an error, or ambiguous (Section 6).<br>
+     ✦ <strong>Reshaping</strong> — converting between wide and long formats, where a mistake can silently duplicate or misalign observations.</p>
+
+  <h3>The common thread</h3>
+  <p>Every one of these operations changes the data in a way that isn't visible just by looking at summary statistics afterward. A merge that accidentally duplicates rows can still produce a plausible-looking dataset — the corruption is invisible unless someone checks row counts before and after, deliberately.</p>
+
+  <div class="warning">
+    <div class="warning-label">The merge trap, specifically</div>
+    <p>Merging two datasets is one of the most common sources of silent data corruption in applied research. If the key you're merging on (say, state name) is spelled slightly differently in each dataset — "Odisha" versus "Orissa" — rows can fail to match without any error message, quietly shrinking your sample. Always check row counts immediately before and after a merge.</p>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Editing a manuscript isn't just fixing typos — it includes restructuring paragraphs, cutting sections, and merging duplicate points. "Cleaning" a dataset is the same: a family of related but distinct operations, each capable of changing what the data actually says.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: Writing a Codebook →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 7 · Section 3</div>
+  <h2>Writing a Codebook</h2>
+  <p class="section-subtitle">One file that tells anyone exactly what every column in your dataset actually means.</p>
+
+  <h3>What a codebook is</h3>
+  <p>A <strong>codebook</strong> is a document — often a simple table — that describes every variable in a dataset: its name, what it measures, its unit, its type, and any coding scheme used. It's the difference between handing someone a spreadsheet and handing them a spreadsheet they can actually understand without asking you questions.</p>
+
+  <table class="codebook-table">
+    <tr><th>Variable</th><th>Description</th><th>Type</th><th>Unit / Coding</th></tr>
+    <tr><td>state_name</td><td>Name of Indian state or UT</td><td>Text</td><td>Standardized to 2011 Census names</td></tr>
+    <tr><td>fiscal_year</td><td>Fiscal year of observation</td><td>Text</td><td>Format: "2019-20"</td></tr>
+    <tr><td>own_tax_revenue</td><td>State's own tax revenue</td><td>Numeric</td><td>₹ crore, current prices</td></tr>
+    <tr><td>revenue_deficit</td><td>Revenue deficit indicator</td><td>Numeric</td><td>1 = deficit, 0 = surplus</td></tr>
+  </table>
+
+  <h3>Why this earns a place separate from the README</h3>
+  <p>Chapter 6's README answers "what is this project and how do I run it." A codebook answers a narrower, more granular question: "what does this specific column mean?" A large project might have several datasets, each deserving its own codebook — typically living alongside that specific file, e.g. <code>data/raw/README.md</code> describing the raw file's columns.</p>
+
+  <h3>What to include for every variable</h3>
+  <p>✦ <strong>Name</strong> — exactly as it appears in the data, spelled precisely.<br>
+     ✦ <strong>Description</strong> — a plain-language sentence, not just an expanded acronym.<br>
+     ✦ <strong>Type</strong> — numeric, text, date, categorical.<br>
+     ✦ <strong>Unit or coding scheme</strong> — crore vs. lakh, percentage vs. proportion, and for categorical variables, exactly what each code means (does 1 mean "yes" or "male"?).<br>
+     ✦ <strong>Source</strong>, if the variable was constructed rather than taken directly from raw data — worth a one-line pointer to the script that built it.</p>
+
+  <div class="note">
+    <div class="note-label">Write it as you build the dataset, not after</div>
+    <p>A codebook written from memory after a dataset is finished tends to have gaps exactly where the memory is weakest — usually the earliest, most-forgotten decisions. Add a row the moment a new variable is created, the same habit as committing early and often in Chapter 3.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What does a codebook document that a README typically doesn't?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">How to install the required software</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">The precise meaning, type, and coding of each individual variable in a dataset</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">The project's Git commit history</div>
+    </div>
+    <div class="kc-explanation">A README orients someone to the whole project; a codebook goes one level deeper, documenting exactly what each column in a specific dataset represents.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Documenting Every Transformation →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 7 · Section 4</div>
+  <h2>Documenting Every Transformation</h2>
+  <p class="section-subtitle">The codebook describes the data as it ends up. This section is about recording how it got there.</p>
+
+  <h3>The comment as a decision record</h3>
+  <p>Every non-obvious line in a cleaning script deserves a comment explaining <em>why</em>, not just <em>what</em> — the "what" is usually visible from the code itself.</p>
+
+  <div class="compare-grid">
+    <div class="compare-card bad-card">
+      <h4>✗ What, without why</h4>
+      <p><code># Filter rows<br>data &lt;- filter(data, revenue &gt; 0)</code></p>
+    </div>
+    <div class="compare-card good-card">
+      <h4>✓ What, with why</h4>
+      <p><code># Drop 12 rows with negative revenue —<br># confirmed with source agency these<br># are data entry errors, not real values<br>data &lt;- filter(data, revenue &gt; 0)</code></p>
+    </div>
+  </div>
+
+  <h3>A running changelog for major decisions</h3>
+  <p>For decisions significant enough to affect the sample or the results meaningfully, a comment alone can be easy to miss on a later re-read. A short changelog section at the top of the cleaning script — or a separate <code>data/processed/CHANGELOG.md</code> — gives these decisions a dedicated, scannable home.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">code/01_clean_data.R — header changelog</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># ─── Cleaning decisions log ─────────────────────</span><br>
+<span class="comment"># 2026-01-15: Dropped Lakshadweep (only 3 years of</span><br>
+<span class="comment">#   data available, insufficient for panel model)</span><br>
+<span class="comment"># 2026-01-22: Recoded "Orissa" -&gt; "Odisha" in all</span><br>
+<span class="comment">#   pre-2011 records to match current state name</span><br>
+<span class="comment"># 2026-02-03: Capped revenue growth outliers at</span><br>
+<span class="comment">#   99th percentile (see Section 6 of Chapter 7</span><br>
+<span class="comment">#   for the reasoning)</span><br>
+<span class="comment"># ─────────────────────────────────────────────────</span>
+    </div>
+  </div>
+
+  <p>Because this file lives inside the project and gets committed with Git (Chapter 3), the changelog itself has a history — you can see exactly when each documented decision was added, alongside the code change it describes.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A lab notebook in a wet lab records not just the final measurement, but every reagent, quantity, and deviation from the standard protocol along the way — because the measurement alone can't be trusted or reproduced without that trail. A cleaning script's comments and changelog are a research project's lab notebook.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: Handling Missing Data →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 7 · Section 5</div>
+  <h2>Handling Missing Data</h2>
+  <p class="section-subtitle">A blank cell is rarely just "nothing" — it's a decision waiting to be made and recorded.</p>
+
+  <h3>First: find out what "missing" actually means here</h3>
+  <p>Before deciding what to do about missing values, it's worth understanding <em>why</em> they're missing — the reason often changes the right response. A missing tax revenue figure might mean the state genuinely reported zero, the data simply wasn't collected that year, or a merge (Section 2) silently failed to match that row.</p>
+
+  <h3>Common representations worth checking for</h3>
+  <p>Missingness doesn't always look like an empty cell. Watch for stand-in values that mean "missing" but aren't recognized as such automatically: <code>"NA"</code>, <code>"N/A"</code>, <code>"-"</code>, <code>"999"</code>, <code>"-999"</code>, or simply a blank string that isn't the same as a true empty cell in every file format.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R — checking for disguised missing values</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="cmd">table</span>(data$revenue == <span class="flag">-999</span>) <span class="comment"># Check if -999 is being used as a missing code</span><br>
+      <span class="cmd">sum</span>(<span class="cmd">is.na</span>(data$revenue)) <span class="comment"># Count actual NA values, separately</span>
+    </div>
+  </div>
+
+  <h3>The decision, once you understand it</h3>
+  <p>Three common paths, each with different implications worth stating explicitly in your documentation:</p>
+  <p>✦ <strong>Drop</strong> the observation — appropriate when missingness is rare and unrelated to what you're studying, but shrinks your sample and can bias results if the missingness isn't random.<br>
+     ✦ <strong>Impute</strong> a value — filling in a reasonable estimate (e.g., the previous year's figure, or a group average) — appropriate in some contexts, but changes what the data actually represents and must be clearly flagged.<br>
+     ✦ <strong>Keep and flag</strong> — retain the missing value as-is, but add an indicator column marking which observations were imputed or incomplete, so anyone using the data downstream can decide how to handle it themselves.</p>
+
+  <div class="note">
+    <div class="note-label">Report the scale, not just the decision</div>
+    <p>"3 observations dropped due to missing revenue data" is far more useful, and far more honest, than a silent drop with no note at all. If more than a trivial fraction of a variable is missing, that fact belongs in the codebook (Section 3), not just the cleaning script's comments.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why is it worth checking for values like -999 in addition to true NA cells?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">Some datasets use placeholder numbers to represent missing values, which standard missing-value checks won't catch automatically</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">-999 always indicates a data entry error, never missingness</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">R cannot process negative numbers correctly</div>
+    </div>
+    <div class="kc-explanation">A disguised missing-value code like -999 will be treated as a real, valid number by default — silently distorting any summary statistic or model that includes it, unless you specifically check for and recode it.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: Outliers →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 7 · Section 6</div>
+  <h2>Outliers: Detect, Decide, Document</h2>
+  <p class="section-subtitle">An extreme value is a question, not automatically a problem.</p>
+
+  <h3>Detect: find them deliberately</h3>
+  <p>Outliers should be found through a specific, intentional check — not stumbled upon by accident weeks later. Sorting a column, plotting a histogram, or checking values beyond a chosen number of standard deviations are all reasonable starting points.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R — a simple outlier check</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="cmd">data</span> <span class="flag">|></span> <span class="cmd">arrange</span>(<span class="cmd">desc</span>(revenue_growth)) <span class="flag">|></span> <span class="cmd">head</span>(<span class="flag">10</span>) <span class="comment"># Look at the 10 most extreme values directly</span>
+    </div>
+  </div>
+
+  <h3>Decide: is it real, or is it an error?</h3>
+  <p>Not every outlier is the same kind of thing, and each kind deserves a different response:</p>
+  <p>✦ <strong>A genuine extreme value</strong> — a real economic event (a currency crisis, a policy shock) that happens to be unusual. This usually should be kept, though its influence on results may be worth checking separately.<br>
+     ✦ <strong>A data entry error</strong> — a misplaced decimal point, a unit mismatch (crore recorded as lakh). This should be corrected if the true value can be determined, or dropped if it can't, with the reasoning documented either way.<br>
+     ✦ <strong>Ambiguous</strong> — genuinely unclear which of the above applies. This is worth flagging explicitly as a judgment call, rather than silently picking one path and moving on.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A doctor doesn't automatically dismiss an unusual test result as a lab error, nor automatically accept it as diagnostic — they investigate first, then document the reasoning behind whatever conclusion they reach. An outlier deserves the same two-step discipline: investigate before deciding.</p>
+  </div>
+
+  <h3>Document: make the decision visible and, where reasonable, testable</h3>
+  <p>Whatever you decide, the decision belongs in the changelog from Section 4. For decisions that could plausibly affect your main results, it's also worth keeping a version of your analysis that includes the excluded or adjusted observations, so you — or a referee — can check whether the finding depends on that specific choice.</p>
+
+  <div class="warning">
+    <div class="warning-label">The temptation to avoid</div>
+    <p>Dropping an outlier because it "doesn't fit the story" rather than because there's genuine evidence it's an error is one of the more serious risks in applied data work. If a value is inconvenient but plausible, the honest path is usually to keep it and discuss it — not quietly remove it.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: A Cleaning Script Template →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 7 · Section 7</div>
+  <h2>A Cleaning Script Template</h2>
+  <p class="section-subtitle">Everything from this chapter, assembled into one script structure you can reuse.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">code/01_clean_data.R — a complete structure</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># ─── Cleaning decisions log (Section 4) ─────────</span><br>
+<span class="comment"># 2026-01-15: Dropped Lakshadweep — insufficient</span><br>
+<span class="comment">#   years of data for the panel model</span><br>
+<span class="comment"># ──────────────────────────────────────────────────</span><br><br>
+<span class="cmd">library</span>(dplyr)<br><br>
+<span class="comment"># Read from raw (Chapter 6) — never modified directly</span><br>
+<span class="cmd">raw_data</span> <- <span class="cmd">read.csv</span>(<span class="string">"data/raw/cag_data.csv"</span>)<br>
+<span class="cmd">cat</span>(<span class="string">"Raw rows:"</span>, <span class="cmd">nrow</span>(raw_data), <span class="string">"\n"</span>) <span class="comment"># Row count check (Section 2)</span><br><br>
+<span class="comment"># Step 1: Check for disguised missing values (Section 5)</span><br>
+<span class="cmd">table</span>(raw_data$revenue == <span class="flag">-999</span>)<br><br>
+<span class="comment"># Step 2: Recode known inconsistencies</span><br>
+<span class="cmd">clean_data</span> <- raw_data <span class="flag">|></span><br>
+&nbsp;&nbsp;<span class="cmd">mutate</span>(state_name = <span class="cmd">recode</span>(state_name, <span class="string">"Orissa"</span> = <span class="string">"Odisha"</span>))<br><br>
+<span class="comment"># Step 3: Handle missing values explicitly (Section 5)</span><br>
+<span class="cmd">n_before</span> <- <span class="cmd">nrow</span>(clean_data)<br>
+<span class="cmd">clean_data</span> <- <span class="cmd">filter</span>(clean_data, <span class="flag">!is.na</span>(revenue))<br>
+<span class="cmd">cat</span>(<span class="string">"Dropped"</span>, n_before - <span class="cmd">nrow</span>(clean_data), <span class="string">"rows with missing revenue\n"</span>)<br><br>
+<span class="comment"># Step 4: Check and document outliers (Section 6)</span><br>
+<span class="cmd">clean_data</span> <span class="flag">|></span> <span class="cmd">arrange</span>(<span class="cmd">desc</span>(revenue)) <span class="flag">|></span> <span class="cmd">head</span>(<span class="flag">5</span>) <span class="comment"># Eyeball the top 5 before deciding anything</span><br><br>
+<span class="comment"># Write to processed (Chapter 6) — fully regeneratable</span><br>
+<span class="cmd">write.csv</span>(clean_data, <span class="string">"data/processed/cag_data_clean.csv"</span>, row.names = <span class="flag">FALSE</span>)<br>
+<span class="cmd">cat</span>(<span class="string">"Processed rows:"</span>, <span class="cmd">nrow</span>(clean_data), <span class="string">"\n"</span>)
+    </div>
+  </div>
+
+  <p>Notice this script does three things beyond the cleaning itself: it logs decisions at the top, prints row counts at each major step (so a shrinking sample is visible immediately, not discovered by accident later), and writes its output to <code>data/processed/</code> exactly as Chapter 6 specified.</p>
+
+  <div class="note">
+    <div class="note-label">The row-count habit, specifically</div>
+    <p>Printing <code>nrow()</code> before and after every filter, merge, or recode is one of the cheapest, highest-value habits in this entire chapter. It turns a silent data-shrinking bug into something you notice the moment you run the script.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: Toolkit & Reference →</button>
+  </div>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 7 · Section 8</div>
+  <h2>Toolkit & Reference</h2>
+  <p class="section-subtitle">Everything from this chapter, in one place.</p>
+
+  <h3>The core habits, summarised</h3>
+  <p>✦ <strong>Codebook</strong> — document every variable's meaning, type, and coding, updated as the dataset grows.<br>
+     ✦ <strong>Comments explain why, not just what</strong> — the code already shows what happened; comments should carry the reasoning.<br>
+     ✦ <strong>A changelog for major decisions</strong> — a dedicated, scannable, version-controlled record of judgment calls.<br>
+     ✦ <strong>Missing data is investigated before it's handled</strong> — drop, impute, or flag, but always explicitly and visibly.<br>
+     ✦ <strong>Outliers are detected deliberately</strong>, evaluated for cause, and documented regardless of the decision reached.<br>
+     ✦ <strong>Row counts are checked at every major step</strong> — the cheapest possible defense against a silently shrinking dataset.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Quick reference — checks worth running routinely</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="cmd">nrow(data)</span>                    <span class="comment"># Row count — check before/after every filter or merge</span><br>
+<span class="cmd">sum(is.na(data$var))</span>          <span class="comment"># Count true missing values in a column</span><br>
+<span class="cmd">table(data$var == -999)</span>       <span class="comment"># Check for disguised missing-value codes</span><br>
+<span class="cmd">data |> arrange(desc(var)) |> head()</span> <span class="comment"># Eyeball extreme values directly</span><br>
+<span class="cmd">duplicated(data$id)</span>           <span class="comment"># Check for accidental duplicate rows after a merge</span>
+    </div>
+  </div>
+
+  <h3>Where this fits going forward</h3>
+  <p>This chapter completes the data-handling half of Part III — Chapter 6 organized where files live, this chapter documented how and why they change. Chapter 8 (Reproducible Analysis Pipelines) takes the numbered scripts introduced in Chapter 6 — cleaning, modeling, figures — and chains them into a single command that runs the entire project, start to finish, using exactly the discipline built here.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>On your next project, add the changelog block from Section 4 to the top of your very first cleaning script, before you write a single line of actual cleaning code. It costs nothing to start empty, and it means every decision from that point on has a place to go.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-08-reproducible-analysis-pipelines.html">Next Chapter: Reproducible Analysis Pipelines →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 8;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-06-project-file-organization.html">← Ch 6: Project & File Organization</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-08-reproducible-analysis-pipelines.html">Ch 8: Reproducible Analysis Pipelines →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

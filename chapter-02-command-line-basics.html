@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 2: Command Line Basics</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-01-why-computational-literacy-matters.html" title="Chapter 1: Why Computational Literacy Matters">← Prev</a>
+  <span class="book-nav-title">Chapter 2 of 11: Command Line Basics</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-03-version-control-git-github.html" title="Chapter 3: Version Control with Git & GitHub">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 2</div>
+    <h1>Command Line Basics</h1>
+    <p>The foundation every later chapter leans on</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> Why Learn This</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> Opening a Terminal</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> Finding Your Way Around</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Creating & Managing Files</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> Looking Inside Files</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> Running Scripts</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> Chaining Commands</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> When Things Go Wrong</a>
+  <a class="nav-item" onclick="goTo(8)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">9</span></span> Cheat Sheet</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 2 · Section 1</div>
+  <h2>Why Learn This</h2>
+  <p class="section-subtitle">You've been avoiding a small, dark rectangle. It's time to make peace with it.</p>
+
+  <p>Every tool in the rest of this book — Git, APIs, environment managers, automated pipelines — is operated, at some point, through the terminal. Not because there's no other way, but because the terminal is the one interface every one of these tools has in common, and the one that lets them talk to each other. Learning it once, properly, is what makes every later chapter faster instead of harder.</p>
+
+  <h3>What a graphical interface actually hides from you</h3>
+  <p>When you double-click a folder icon, a great deal happens that you never see: your operating system translates that click into an instruction, executes it, and shows you a result. A terminal simply removes the translation step. You type the instruction directly. This sounds like a downgrade — until you notice what it buys you.</p>
+
+  <p>A folder full of icons can only be acted on one click at a time, by a human, right now. A terminal command can be saved, re-run tomorrow, run on 500 files instead of one, shared with a colleague so they get the exact same result, or triggered automatically at 6 a.m. every day without you being awake for it. None of that is possible with clicking alone.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A graphical interface is like giving directions by pointing: "turn there, then there." It works, but only while you're standing next to the person. A terminal command is like writing those directions down as a precise, numbered list — now anyone can follow them, exactly, whether or not you're in the room. That written list is also something you can hand to a computer to follow automatically.</p>
+  </div>
+
+  <h3>What this chapter will and won't cover</h3>
+  <p>This is not a systems administration course. You will not learn to manage servers or configure networks. You will learn exactly the small set of commands that let you navigate folders, inspect and move files, and run scripts — the same handful of operations you already do by clicking, just done in a way that's faster, repeatable, and automatable.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What's the main advantage a terminal command has over the equivalent mouse click?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">It's always faster to type than to click</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">It can be saved, repeated exactly, and automated — not just performed once by hand</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It uses less computer memory</div>
+    </div>
+    <div class="kc-explanation">The real power isn't speed for a single action — it's repeatability. A command, once written, can be rerun identically, shared, or automated in ways a click never can.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: Opening a Terminal →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 2 · Section 2</div>
+  <h2>Opening a Terminal</h2>
+  <p class="section-subtitle">Three operating systems, three ways in — but the same commands once you're there.</p>
+
+  <p>A <strong>terminal</strong> (also called a <strong>shell</strong> or <strong>command line</strong>) is a program where you type text instructions instead of clicking icons. You type a command, press Enter, and the computer responds — like a very literal-minded text conversation.</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🪟 Windows<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>The commands in this chapter use the same style across all systems, so on Windows the simplest route is installing <strong>Git Bash</strong> (which you'll want anyway for Chapter 3). Once installed, search for "Git Bash" in the Start Menu. Alternatively, PowerShell or Command Prompt work, but use slightly different command names in a few places — noted where relevant.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🍎 macOS<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Press <strong>Cmd + Space</strong>, type <strong>"Terminal"</strong>, press Enter. Or find it in Applications → Utilities → Terminal. macOS's built-in Terminal uses the same commands as this chapter throughout.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🐧 Linux<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p>Press <strong>Ctrl + Alt + T</strong> on most distributions, or find "Terminal" in your applications menu. Everything in this chapter applies directly.</p>
+    </div>
+  </div>
+
+  <h3>Reading the prompt</h3>
+  <p>When you open a terminal, you'll see something like this, with a blinking cursor waiting for you:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><span></span></div>
+    <div class="terminal-body">
+      <span class="prompt">anoop@laptop</span> <span class="cmd">~ $</span> <span class="output">▊</span>
+    </div>
+  </div>
+  <p>The <code>$</code> is the <strong>prompt</strong> — it signals the terminal is ready and waiting. Everything you type appears after it. You confirm a command by pressing <strong>Enter</strong>.</p>
+
+  <div class="note">
+    <div class="note-label">A habit worth starting now</div>
+    <p>Terminals almost never ask "are you sure?" before doing something. There's no trash bin to recover a deleted file from by default. This isn't meant to be alarming — it's meant to explain why the rest of this chapter is written carefully, and why Section 8 exists.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: Finding Your Way Around →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 2 · Section 3</div>
+  <h2>Finding Your Way Around</h2>
+  <p class="section-subtitle">Three commands cover almost all terminal navigation you'll ever need.</p>
+
+  <h3>Where am I? — <code>pwd</code></h3>
+  <p><strong>pwd</strong> stands for "print working directory." It tells you exactly where in your computer's folder structure you currently are.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">pwd</span><br>
+      <span class="output">/Users/anoop/Desktop</span>
+    </div>
+  </div>
+
+  <h3>What's here? — <code>ls</code></h3>
+  <p><strong>ls</strong> ("list") shows the files and folders in your current location — the terminal equivalent of opening a folder and looking at what's inside.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">ls</span><br>
+      <span class="output">Desktop  Documents  Downloads  Pictures  fiscal-data-project</span><br><br>
+      <span class="prompt">$</span> <span class="cmd">ls</span> <span class="flag">-la</span> <span class="comment"># "-la" shows hidden files too, plus details like size and date</span>
+    </div>
+  </div>
+
+  <h3>Go somewhere — <code>cd</code></h3>
+  <p><strong>cd</strong> ("change directory") moves you into a different folder.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cd fiscal-data-project</span>  <span class="comment"># Move into a folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd ..</span>                  <span class="comment"># Move UP one level, to the parent folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd ~</span>                   <span class="comment"># Jump straight to your home folder, from anywhere</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd</span>                     <span class="comment"># Same thing — cd with nothing after it also goes home</span>
+    </div>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Think of your file system as a building with rooms inside rooms. <code>pwd</code> tells you which room you're currently standing in. <code>ls</code> tells you what's in the room with you. <code>cd</code> is walking through a doorway into another room — either deeper in (<code>cd folder-name</code>) or back out toward the entrance (<code>cd ..</code>).</p>
+  </div>
+
+  <h3>A shortcut that saves real time: Tab completion</h3>
+  <p>Start typing a folder or file name and press the <strong>Tab</strong> key — the terminal will try to complete it for you. This isn't optional politeness; it's the single most useful habit for avoiding typos in long folder names, and every experienced terminal user relies on it constantly.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — try this</span><span></span></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cd fisc</span><span class="comment">[press Tab]</span> <span class="comment">→ completes to "fiscal-data-project" automatically</span>
+    </div>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Which command would you use to see what files are in your current folder?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">pwd</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">ls</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">cd</div>
+    </div>
+    <div class="kc-explanation">ls (list) shows the contents of your current folder. pwd tells you where you are; cd moves you somewhere else.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Creating & Managing Files →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 2 · Section 4</div>
+  <h2>Creating & Managing Files</h2>
+  <p class="section-subtitle">Making folders, moving things around, and — carefully — deleting them.</p>
+
+  <h3>Make a new folder — <code>mkdir</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">mkdir</span> <span class="string">data</span> <span class="comment"># Creates a new folder called "data"</span>
+    </div>
+  </div>
+
+  <h3>Make a new empty file — <code>touch</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">touch</span> <span class="string">notes.txt</span> <span class="comment"># Creates an empty file — useful as a starting point</span>
+    </div>
+  </div>
+
+  <h3>Copy a file — <code>cp</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cp</span> <span class="string">notes.txt notes_backup.txt</span> <span class="comment"># Makes a copy with a new name</span>
+    </div>
+  </div>
+
+  <h3>Move or rename a file — <code>mv</code></h3>
+  <p>There's no separate "rename" command — moving a file to a new name in the same location <em>is</em> renaming it.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">mv</span> <span class="string">notes.txt data/notes.txt</span>        <span class="comment"># Moves the file into the data folder</span><br>
+      <span class="prompt">$</span> <span class="cmd">mv</span> <span class="string">oldname.txt newname.txt</span>       <span class="comment"># Renames it (same folder, new name)</span>
+    </div>
+  </div>
+
+  <h3>Delete — <code>rm</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">rm</span> <span class="string">notes_backup.txt</span>  <span class="comment"># Deletes a single file</span><br>
+      <span class="prompt">$</span> <span class="cmd">rm</span> <span class="flag">-r</span> <span class="string">old-folder</span>   <span class="comment"># Deletes a folder and everything inside it</span>
+    </div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">Read this before you use rm</div>
+    <p><code>rm</code> does not move files to a Recycle Bin or Trash. Deletion is immediate and, in the vast majority of setups, permanent. There is no confirmation prompt by default. Before running any <code>rm -r</code> command, it's worth running <code>ls</code> in that same folder first, to see with your own eyes exactly what you're about to delete.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">How do you rename a file from the terminal?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">There's a dedicated "rename" command</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Use mv to move it to a new name in the same location</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Delete it and recreate it with touch</div>
+    </div>
+    <div class="kc-explanation">mv handles both moving files between folders and renaming — renaming is just "moving" a file to a new name in its current folder.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: Looking Inside Files →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 2 · Section 5</div>
+  <h2>Looking Inside Files</h2>
+  <p class="section-subtitle">Peeking at a file's contents without opening a full program — invaluable for large data files.</p>
+
+  <h3>Print a whole file — <code>cat</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cat</span> <span class="string">notes.txt</span> <span class="comment"># Prints the entire file's contents to the screen</span>
+    </div>
+  </div>
+  <p>Fine for short files. For a 200,000-row CSV, this floods your screen uselessly — that's what the next two commands are for.</p>
+
+  <h3>Peek at just the beginning or end — <code>head</code> and <code>tail</code></h3>
+  <p>This is where the terminal genuinely earns its place in a researcher's toolkit. Before opening a large data file in R or Excel — which can take a long time and a lot of memory — you can instantly check its shape and structure.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">head</span> <span class="string">state_finance_accounts.csv</span>       <span class="comment"># First 10 lines — check column headers instantly</span><br>
+      <span class="prompt">$</span> <span class="cmd">tail</span> <span class="string">state_finance_accounts.csv</span>       <span class="comment"># Last 10 lines — check where the data actually ends</span><br>
+      <span class="prompt">$</span> <span class="cmd">head</span> <span class="flag">-n 20</span> <span class="string">state_finance_accounts.csv</span> <span class="comment"># First 20 lines instead of the default 10</span>
+    </div>
+  </div>
+
+  <h3>Count lines, words, characters — <code>wc</code></h3>
+  <p>"Word count" — but for a CSV, the most useful version is counting lines, which (roughly) tells you how many rows of data you're dealing with, before you even open the file.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">wc</span> <span class="flag">-l</span> <span class="string">state_finance_accounts.csv</span><br>
+      <span class="output">48213 state_finance_accounts.csv</span> <span class="comment"># 48,213 lines — a quick sanity check before loading it into R</span>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Why this matters in practice</div>
+    <p>Imagine you've just downloaded a large government dataset and aren't sure if the download completed properly, or whether the file actually has the columns you expect. <code>head</code>, <code>tail</code>, and <code>wc -l</code> answer both questions in under a second — no need to wait for RStudio to load a multi-gigabyte file just to check.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: Running Scripts →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 2 · Section 6</div>
+  <h2>Running Scripts</h2>
+  <p class="section-subtitle">The moment the terminal stops being a file browser and starts being where your analysis actually runs.</p>
+
+  <h3>Running R scripts non-interactively</h3>
+  <p>Instead of opening RStudio, opening a script, and clicking "Run" line by line, you can execute an entire script from start to finish with one command:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">analysis.R</span> <span class="comment"># Runs the whole script top to bottom, no GUI needed</span>
+    </div>
+  </div>
+
+  <h3>Running Python scripts</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">python3</span> <span class="string">clean_data.py</span> <span class="comment"># Same idea, for a Python script</span>
+    </div>
+  </div>
+
+  <h3>Why this matters more than it seems</h3>
+  <p>"Non-interactive" execution — running a script start to finish without a human clicking anything — is the single habit that separates a reproducible analysis from one that only works because you happen to remember which cells to run in which order inside RStudio. If <code>Rscript analysis.R</code> can't run your script cleanly from a blank terminal, that's a strong, early warning sign that the script secretly depends on something in your head, not just on the code itself.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Running code by clicking through cells one at a time in an interactive session is like cooking a recipe by memory, tasting and adjusting as you go — it works for you, right now, but no one else could follow along and get the same dish. Running a script non-interactively from start to finish is like writing that recipe down completely enough that a stranger, in a different kitchen, gets the same result.</p>
+  </div>
+
+  <h3>A small but important detail: where you are matters</h3>
+  <p>Scripts almost always assume a particular <strong>working directory</strong> — the folder they expect to be run from, since that's usually where they look for data files using relative paths. Before running a script, it's worth confirming you're in the right folder:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">pwd</span>                    <span class="comment"># Confirm where you are</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd</span> <span class="string">~/fiscal-data-project</span>  <span class="comment"># Move to the project's root folder first</span><br>
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">code/analysis.R</span>  <span class="comment"># Now run it, with a path relative to that root</span>
+    </div>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why does running a script non-interactively (start to finish, no manual clicking) matter for reproducibility?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">It runs the code faster</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">It proves the script doesn't secretly depend on manual steps only you remember</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It uses less computer memory</div>
+    </div>
+    <div class="kc-explanation">A script that only works when run cell-by-cell in a particular order, by someone who remembers that order, isn't really reproducible — even if it works fine for you, today.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: Chaining Commands →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 2 · Section 7</div>
+  <h2>Chaining Commands</h2>
+  <p class="section-subtitle">Where the terminal starts to feel less like typing and more like building.</p>
+
+  <h3>Saving output to a file — <code>&gt;</code></h3>
+  <p>Instead of a command printing its result to your screen, you can redirect that result straight into a file:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">Rscript</span> <span class="string">analysis.R</span> <span class="flag">></span> <span class="string">log.txt</span> <span class="comment"># Saves everything the script prints into log.txt, instead of your screen</span>
+    </div>
+  </div>
+  <p>This is a small but genuinely useful habit: instead of a script's output vanishing the moment you close the terminal, you get a permanent, dated record of exactly what happened during that run — useful when something breaks and you need to see what the script was doing right before it failed.</p>
+
+  <h3>Adding to a file instead of overwriting — <code>&gt;&gt;</code></h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">echo</span> <span class="string">"Run completed at $(date)"</span> <span class="flag">>></span> <span class="string">log.txt</span> <span class="comment"># Appends a new line, keeps what's already there</span>
+    </div>
+  </div>
+  <p>A single <code>&gt;</code> replaces a file's contents entirely. Two <code>&gt;&gt;</code> add to the end without erasing what came before — an easy detail to mix up, and one worth double-checking before you run it.</p>
+
+  <h3>Chaining commands with the pipe — <code>|</code></h3>
+  <p>The <strong>pipe</strong> takes the output of one command and feeds it directly as input to the next — letting you build a small, custom pipeline in a single line.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">cat</span> <span class="string">data.csv</span> <span class="flag">|</span> <span class="cmd">head</span> <span class="flag">-n 5</span> <span class="comment"># Print the file, but pipe it through head so you only see the first 5 lines</span>
+    </div>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Think of an assembly line. <code>cat data.csv</code> puts the whole file on the conveyor belt. The pipe <code>|</code> is the belt itself, carrying that output to the next station. <code>head -n 5</code> is a worker at that station who only lets the first five items through. Each command does one simple job; the pipe is what lets you chain several simple jobs into something more powerful than any one of them alone.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">You won't need to master this immediately</div>
+    <p>Chaining and redirection are genuinely useful, but they're the most advanced material in this chapter. It's fine to file this section away and return to it once <code>cd</code>, <code>ls</code>, and running scripts feel completely automatic — that alone already covers most day-to-day use.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: When Things Go Wrong →</button>
+  </div>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 2 · Section 8</div>
+  <h2>When Things Go Wrong</h2>
+  <p class="section-subtitle">The handful of error messages that stop every beginner at least once.</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "command not found"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> You typed a command the terminal doesn't recognize — usually a typo, or a program (like <code>Rscript</code>) that isn't installed or isn't set up to be run this way yet.</p>
+      <p><strong>Fix:</strong> Double-check spelling first. If it's a program like R or Python, confirm it's actually installed by running <code>R --version</code> or <code>python3 --version</code>.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "No such file or directory"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> You're referring to a file or folder that doesn't exist — at least not from where you're currently standing.</p>
+      <p><strong>Fix:</strong> Run <code>pwd</code> to confirm your location, then <code>ls</code> to see what's actually there. A very common cause is simply being in the wrong folder.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "Permission denied"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> You don't have the necessary access rights to read, write, or run that particular file.</p>
+      <p><strong>Fix:</strong> This is often intentional (system files are protected for good reason). Make sure you're working within your own folders (like your Desktop or Documents), not system-level locations you don't own.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">🌀 The cursor just... sits there, unresponsive<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What it means:</strong> Most likely, your script is still running — this is completely normal for anything processing a large dataset. Less commonly, a command is waiting for you to type something (some commands expect additional input before continuing).</p>
+      <p><strong>Fix:</strong> Be patient first. If you're confident it's genuinely stuck, <strong>Ctrl + C</strong> forcibly stops whatever is currently running, returning you to a fresh prompt.</p>
+    </div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">The one command worth memorizing above all others</div>
+    <p><strong>Ctrl + C</strong> — this interrupts and stops whatever is currently running. It's the terminal's universal "stop, right now" — worth knowing before you need it in a moment of minor panic.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(8)">Next: Cheat Sheet →</button>
+  </div>
+</div>
+
+<!-- SECTION 9 -->
+<div class="section" id="s8">
+  <div class="chapter-eyebrow">Chapter 2 · Section 9</div>
+  <h2>Cheat Sheet</h2>
+  <p class="section-subtitle">Everything from this chapter, in one place.</p>
+
+  <div class="flow">
+    <div class="flow-box"><strong>pwd</strong><small>Where am I?</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>ls</strong><small>What's here?</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box highlight"><strong>cd</strong><small>Go somewhere</small></div>
+  </div>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Command Line Reference</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># ─── Navigation ─────────────────────────</span><br>
+<span class="cmd">pwd</span>                  <span class="comment"># Where am I right now?</span><br>
+<span class="cmd">ls</span>                   <span class="comment"># What's in this folder?</span><br>
+<span class="cmd">ls -la</span>               <span class="comment"># ...including hidden files, with details</span><br>
+<span class="cmd">cd folder-name</span>       <span class="comment"># Move into a folder</span><br>
+<span class="cmd">cd ..</span>                <span class="comment"># Move up one level</span><br>
+<span class="cmd">cd ~</span>                 <span class="comment"># Jump to home folder</span><br><br>
+<span class="comment"># ─── Files & folders ────────────────────</span><br>
+<span class="cmd">mkdir name</span>           <span class="comment"># Create a new folder</span><br>
+<span class="cmd">touch file.txt</span>       <span class="comment"># Create a new empty file</span><br>
+<span class="cmd">cp source dest</span>       <span class="comment"># Copy a file</span><br>
+<span class="cmd">mv source dest</span>       <span class="comment"># Move or rename a file</span><br>
+<span class="cmd">rm file.txt</span>          <span class="comment"># Delete a file (permanent!)</span><br>
+<span class="cmd">rm -r folder</span>         <span class="comment"># Delete a folder and its contents (permanent!)</span><br><br>
+<span class="comment"># ─── Looking inside files ───────────────</span><br>
+<span class="cmd">cat file.txt</span>         <span class="comment"># Print the whole file</span><br>
+<span class="cmd">head file.csv</span>        <span class="comment"># First 10 lines</span><br>
+<span class="cmd">tail file.csv</span>        <span class="comment"># Last 10 lines</span><br>
+<span class="cmd">wc -l file.csv</span>       <span class="comment"># Count lines</span><br><br>
+<span class="comment"># ─── Running scripts ────────────────────</span><br>
+<span class="cmd">Rscript analysis.R</span>   <span class="comment"># Run an R script top to bottom</span><br>
+<span class="cmd">python3 script.py</span>    <span class="comment"># Run a Python script</span><br><br>
+<span class="comment"># ─── Chaining & redirecting ─────────────</span><br>
+<span class="cmd">cmd > file.txt</span>       <span class="comment"># Save output to a file (overwrite)</span><br>
+<span class="cmd">cmd >> file.txt</span>      <span class="comment"># Add output to a file (append)</span><br>
+<span class="cmd">cmd1 | cmd2</span>          <span class="comment"># Feed cmd1's output into cmd2</span><br><br>
+<span class="comment"># ─── When stuck ─────────────────────────</span><br>
+<span class="cmd">Ctrl + C</span>             <span class="comment"># Stop whatever is currently running</span><br>
+<span class="cmd">Tab</span>                  <span class="comment"># Auto-complete a file/folder name</span>
+    </div>
+  </div>
+
+  <h3>What's next</h3>
+  <p>With these commands comfortable, Chapter 3 puts them to immediate use: every Git command you'll learn — <code>git add</code>, <code>git commit</code>, <code>git push</code> — is typed in exactly this same terminal, from exactly the folder you navigate to using <code>cd</code>. The foundation is now in place.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>You don't need to feel fast yet. Fluency here comes from repetition across the rest of this book, not from this one chapter. Every later chapter will keep using these same handful of commands, which is exactly how they'll eventually become automatic.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(7)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-03-version-control-git-github.html">Next Chapter: Version Control with Git & GitHub →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 9;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-01-why-computational-literacy-matters.html">← Ch 1: Why Computational Literacy Matters</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-03-version-control-git-github.html">Ch 3: Version Control with Git & GitHub →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

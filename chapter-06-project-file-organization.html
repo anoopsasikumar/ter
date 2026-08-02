@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 6: Project & File Organization</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.4rem 0; }
+  .compare-card { border:1.5px solid var(--border); border-radius:10px; padding:1.1rem; background:var(--surface); }
+  .compare-card h4 { font-size:0.98rem; margin-bottom:0.5rem; }
+  .compare-card p { font-size:0.85rem; color:var(--text-muted); margin-bottom:0; }
+  .compare-card.good-card { border-color:var(--accent); }
+  .compare-card.bad-card { border-color:#f85149; }
+
+  .naming-example { display:flex; align-items:center; gap:0.8rem; margin:0.6rem 0; padding:0.6rem 0.9rem; border-radius:8px; background:var(--surface); border:1px solid var(--border); font-family:var(--font-code); font-size:0.85rem; }
+  .naming-example.bad { border-color:#f85149; }
+  .naming-example.good { border-color:var(--accent); }
+  .naming-icon { flex-shrink:0; font-size:1rem; }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+    .compare-grid{grid-template-columns:1fr}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-05-environment-dependency-management.html" title="Chapter 5: Environment & Dependency Management">← Prev</a>
+  <span class="book-nav-title">Chapter 6 of 11: Project & File Organization</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-07-data-cleaning-documentation.html" title="Chapter 7: Data Cleaning & Documentation Habits">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 6</div>
+    <h1>Project & File Organization</h1>
+    <p>The third pillar of reproducibility</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> The Problem</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> A Standard Project Structure</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> Naming Things Well</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Relative vs. Absolute Paths</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> Raw Data is Sacred</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> The README as a Map</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> Building a Reusable Template</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> Toolkit & Reference</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 6 · Section 1</div>
+  <h2>The Problem</h2>
+  <p class="section-subtitle">Git and renv can perfectly preserve a project that was disorganized to begin with.</p>
+
+  <p>Chapters 3 and 5 solved two real problems: Git preserves your project's history, and renv preserves its exact dependencies. But neither one has any opinion about <em>where</em> your files live, what they're called, or how they relate to each other. You can commit a perfectly version-controlled mess.</p>
+
+  <p>Open a folder like this one, six months after you last touched it, and see how far Chapters 3 and 5 alone get you:</p>
+
+  <div class="file-tree">
+    <span class="folder">project/</span><br>
+    &nbsp;&nbsp;├── <span class="file">script.R</span><br>
+    &nbsp;&nbsp;├── <span class="file">script2.R</span><br>
+    &nbsp;&nbsp;├── <span class="file">final_analysis.R</span><br>
+    &nbsp;&nbsp;├── <span class="file">data.csv</span><br>
+    &nbsp;&nbsp;├── <span class="file">data_clean.csv</span><br>
+    &nbsp;&nbsp;├── <span class="file">data_clean_v2.csv</span><br>
+    &nbsp;&nbsp;├── <span class="file">untitled.R</span><br>
+    &nbsp;&nbsp;├── <span class="file">table1.png</span><br>
+    &nbsp;&nbsp;└── <span class="file">Untitled1.png</span>
+  </div>
+
+  <p>Every commit in this repository is perfectly preserved. Every package version is perfectly locked. And you still have no idea which script produced which output, whether <code>data_clean.csv</code> or <code>data_clean_v2.csv</code> is the one the paper actually uses, or what <code>script2.R</code> was even for.</p>
+
+  <h3>Why this is a distinct problem from Chapters 3 and 5</h3>
+  <p>Version control answers "what changed, and when." Environment management answers "what exact tools were used." Neither one answers the question that actually stops most people cold when they reopen an old project: <strong>where do I even start looking?</strong> That's a structural question, not a historical or dependency one — and it needs its own discipline.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A perfectly maintained diary (Git) and a perfectly labeled toolbox (renv) don't help much if they're both sitting in a room with no shelves, no labels on the drawers, and everything piled in the middle of the floor. Organization is the shelving — a separate, necessary layer on top of what the first two chapters already gave you.</p>
+  </div>
+
+  <h3>Who actually benefits</h3>
+  <p>It's tempting to think good file organization is mainly a courtesy to collaborators. In practice, the primary beneficiary is almost always <strong>you, later</strong> — the version of you who returns to a project after a referee report, a long teaching semester, or simply a few months away, and needs to get back up to speed as fast as possible.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why doesn't Git alone solve the file organization problem?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">Git tracks changes over time, but has no opinion about how files are structured or named</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Git doesn't work with messy folders at all</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Git automatically renames files for you</div>
+    </div>
+    <div class="kc-explanation">Git is a history tool, not an organization tool — it will faithfully preserve a disorganized project exactly as disorganized as it was committed.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: A Standard Project Structure →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 6 · Section 2</div>
+  <h2>A Standard Project Structure</h2>
+  <p class="section-subtitle">One layout, reused across every project, so nothing needs to be relearned or rediscovered.</p>
+
+  <h3>The core idea: separate by function, not by chronology</h3>
+  <p>The instinct when a project grows messy is to organize files by when they were created — a natural but ultimately unhelpful axis, since "when" tells you nothing about what a file <em>is</em> or <em>does</em>. A far more durable approach is organizing by function: what role does this file play in the project?</p>
+
+  <div class="file-tree">
+    <span class="folder">fiscal-connectedness-project/</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span> <span class="desc">← What this project is, how to run it</span><br>
+    &nbsp;&nbsp;├── <span class="file">.gitignore</span> <span class="desc">← Files Git should ignore</span><br>
+    &nbsp;&nbsp;├── <span class="file">renv.lock</span> <span class="desc">← Exact package versions (Chapter 5)</span><br>
+    &nbsp;&nbsp;├── <span class="folder">data/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="folder">raw/</span> <span class="desc">← Original, untouched data — never edited by hand</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="folder">processed/</span> <span class="desc">← Cleaned, derived data — always regeneratable</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">01_clean_data.R</span> <span class="desc">← Numbered by execution order</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">02_run_model.R</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">03_make_figures.R</span><br>
+    &nbsp;&nbsp;├── <span class="folder">output/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="folder">tables/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="folder">figures/</span><br>
+    &nbsp;&nbsp;└── <span class="folder">paper/</span> <span class="desc">← Manuscript drafts</span>
+  </div>
+
+  <h3>Why each folder earns its place</h3>
+  <p><strong>data/raw/</strong> — Files that come from outside the project (a government download, an API pull) and are never manually edited after arriving. If you need to change something, you do it in code, in <code>code/</code>, not by hand-editing the raw file.</p>
+  <p><strong>data/processed/</strong> — Anything derived from raw data through a script. In principle, this entire folder could be deleted and perfectly regenerated by re-running the code — which is precisely the test of whether your pipeline actually works.</p>
+  <p><strong>code/</strong> — Numbered scripts, run in order. The numbering (<code>01_</code>, <code>02_</code>, <code>03_</code>) removes any ambiguity about sequence — no more guessing whether <code>analysis.R</code> or <code>analysis_v2.R</code> runs first.</p>
+  <p><strong>output/</strong> — Everything a script produces: tables, figures, model results. Like <code>data/processed/</code>, this should be fully regeneratable — never something you hand-edit.</p>
+  <p><strong>paper/</strong> — The actual manuscript, whether in Word, LaTeX, or Markdown, kept separate from the code that produces its inputs.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A kitchen keeps raw ingredients, cooking tools, and finished dishes in separate, dedicated places — not because any single meal requires it, but because after the hundredth meal, everyone in the kitchen still knows exactly where to look for anything, without asking.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">This structure isn't sacred</div>
+    <p>The specific folder names matter far less than the underlying discipline: separate raw from processed, separate code from output, and use the same structure every time so it becomes automatic rather than something to redesign per project.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: Naming Things Well →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 6 · Section 3</div>
+  <h2>Naming Things Well</h2>
+  <p class="section-subtitle">Small, consistent rules that save real time, every single time you look for something.</p>
+
+  <h3>Rule 1: No spaces</h3>
+  <p>Spaces in filenames cause quiet trouble across operating systems, terminals, and scripts — a space can be misread as separating two arguments instead of being part of one filename. Use hyphens or underscores instead.</p>
+
+  <div class="naming-example bad"><span class="naming-icon">✗</span> Fiscal Data Cleaning Script.R</div>
+  <div class="naming-example good"><span class="naming-icon">✓</span> fiscal-data-cleaning-script.R</div>
+
+  <h3>Rule 2: Numbers for sequence, not dates</h3>
+  <p>If files need to run in order, number them — and pad single digits with a leading zero, so they sort correctly once you pass file number 9.</p>
+
+  <div class="naming-example bad"><span class="naming-icon">✗</span> 9_final_step.R, 10_last_step.R</div>
+  <div class="naming-example good"><span class="naming-icon">✓</span> 09_final_step.R, 10_last_step.R</div>
+  <p style="font-size:0.85rem;color:var(--text-muted);margin-top:-0.6rem;">Without the leading zero, most systems sort <code>10_</code> right after <code>1_</code> and before <code>2_</code> — alphabetical, not numerical, order.</p>
+
+  <h3>Rule 3: Never "final"</h3>
+  <p>The word "final" in a filename is, ironically, almost never final. It's the pattern from Chapter 3's opening story, and Git makes it entirely unnecessary — the file's actual history lives in its commits, not its name.</p>
+
+  <div class="naming-example bad"><span class="naming-icon">✗</span> paper_FINAL_v2_REAL.docx</div>
+  <div class="naming-example good"><span class="naming-icon">✓</span> paper.docx <span style="color:var(--text-muted);font-family:var(--font-body);">(with Git tracking every version)</span></div>
+
+  <h3>Rule 4: Dates in ISO format, if you need them at all</h3>
+  <p>When a date genuinely belongs in a filename (a dated data snapshot, for instance), use <code>YYYY-MM-DD</code> — it sorts correctly as plain text, unlike <code>DD-MM-YYYY</code> or <code>MM/DD/YY</code>.</p>
+
+  <div class="naming-example bad"><span class="naming-icon">✗</span> data_2feb26.csv, data_15jan26.csv</div>
+  <div class="naming-example good"><span class="naming-icon">✓</span> data_2026-01-15.csv, data_2026-02-02.csv</div>
+
+  <h3>Rule 5: Be descriptive, not clever</h3>
+  <p>A filename's job is to tell you what's inside without opening it. <code>temp.R</code>, <code>test.R</code>, and <code>untitled.R</code> tell you nothing six months from now — and often nothing tomorrow.</p>
+
+  <div class="naming-example bad"><span class="naming-icon">✗</span> temp2.R</div>
+  <div class="naming-example good"><span class="naming-icon">✓</span> clean-gst-council-minutes.R</div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why does 09_step.R sort more reliably than 9_step.R?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">The leading zero keeps single-digit numbers sorting correctly alongside double-digit ones</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It runs faster in R</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It's required by Git</div>
+    </div>
+    <div class="kc-explanation">Without zero-padding, alphabetical sorting puts "10_" right after "1_" — a leading zero on single digits keeps the visual order matching the intended execution order.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Relative vs. Absolute Paths →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 6 · Section 4</div>
+  <h2>Relative vs. Absolute Paths</h2>
+  <p class="section-subtitle">The single most common reason a shared script fails on someone else's computer.</p>
+
+  <h3>The trap</h3>
+  <p>It's tempting to load a data file like this:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R — an absolute path (avoid this)</span><span></span></div>
+    <div class="terminal-body">
+      <span class="cmd">data</span> <- <span class="cmd">read.csv</span>(<span class="string">"/Users/anoop/Desktop/fiscal-project/data/raw/cag_data.csv"</span>)
+    </div>
+  </div>
+  <p>This is an <strong>absolute path</strong> — a full address starting from the very root of the computer's file system. It works perfectly, right up until the script runs on any machine that isn't yours: a co-author's laptop, a journal's replication server, or your own computer after you reorganize your Desktop.</p>
+
+  <h3>The fix: relative paths</h3>
+  <p>A <strong>relative path</strong> describes a file's location <em>relative to</em> where the script itself is being run from — no dependence on your specific username or folder structure.</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R — a relative path (do this instead)</span><span></span></div>
+    <div class="terminal-body">
+      <span class="cmd">data</span> <- <span class="cmd">read.csv</span>(<span class="string">"data/raw/cag_data.csv"</span>)
+    </div>
+  </div>
+  <p>This line says "look for a folder called <code>data</code>, then <code>raw</code>, then the file — starting from wherever this project currently is." It works identically for you, your co-author, and a server, as long as everyone runs the script from the project's root folder.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>An absolute path is like giving directions as "walk to 14 Anna Nagar, then turn left" — meaningless if you're not already near Anna Nagar. A relative path is like saying "turn left at the entrance" — it works from anywhere, as long as everyone starts by walking through the same entrance.</p>
+  </div>
+
+  <h3>Making the "entrance" reliable: R projects</h3>
+  <p>For this to work cleanly, everyone needs to be standing at the same starting point — the project's root folder — when they run the script. In R, an <code>.Rproj</code> file (created automatically when you set up an RStudio Project) anchors this for you: opening the project always sets the working directory to the project's root, regardless of whose computer it's on.</p>
+
+  <div class="note">
+    <div class="note-label">A habit worth adopting immediately</div>
+    <p>Create an RStudio Project (File → New Project) for every research project, right alongside running <code>git init</code> and <code>renv::init()</code>. All three take a minute and prevent hours of "why doesn't this run on your machine" debugging later.</p>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why do absolute paths break when a script is shared with a collaborator?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">They reference your specific computer's exact folder structure, which the collaborator's computer doesn't share</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Absolute paths are always misspelled</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">R cannot read absolute paths at all</div>
+    </div>
+    <div class="kc-explanation">An absolute path like /Users/anoop/Desktop/... only exists on your machine, under your username, in that exact folder — none of which is guaranteed to match anyone else's setup.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: Raw Data is Sacred →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 6 · Section 5</div>
+  <h2>Raw Data is Sacred</h2>
+  <p class="section-subtitle">One rule, strictly enforced, that prevents an entire category of irreversible mistakes.</p>
+
+  <h3>The rule</h3>
+  <p>Once a raw data file lands in <code>data/raw/</code>, it is never opened in Excel and edited by hand, never overwritten, and never "cleaned up a little" directly. Every transformation happens in code, in a script that reads from <code>data/raw/</code> and writes to <code>data/processed/</code>.</p>
+
+  <div class="compare-grid">
+    <div class="compare-card bad-card">
+      <h4>✗ What breaks reproducibility</h4>
+      <p>Opening cag_data_raw.csv in Excel, manually deleting three rows that "looked wrong," and saving over the original file.</p>
+    </div>
+    <div class="compare-card good-card">
+      <h4>✓ What preserves it</h4>
+      <p>Writing a script that reads the raw file, filters out those three rows with an explicit, documented condition, and saves the result as a separate processed file.</p>
+    </div>
+  </div>
+
+  <h3>Why this matters more than it might seem</h3>
+  <p>The moment you hand-edit a raw file, the record of <em>why</em> those three rows were removed disappears — it existed only in your judgment, at that moment, and nowhere else. A referee asking "why were these observations excluded?" eighteen months later has no way to reconstruct the answer, and neither, often, do you.</p>
+
+  <p>A script that does the same filtering explicitly — <code>filter(state != "Lakshadweep")</code>, say — turns a silent, unrecoverable decision into a permanent, visible, and reviewable one. It also means the exact same cleaning step runs identically every single time, rather than depending on someone remembering to repeat a manual process correctly.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A photo negative is kept untouched precisely so any print can be remade later, however the current print gets damaged or you want the image cropped differently. Raw data plays the same role — the untouched original that every processed version can always be regenerated from.</p>
+  </div>
+
+  <h3>What this looks like in practice</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">code/01_clean_data.R — an example</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="cmd">library</span>(dplyr)<br><br>
+      <span class="comment"># Read from raw — never modified</span><br>
+      <span class="cmd">raw_data</span> <- <span class="cmd">read.csv</span>(<span class="string">"data/raw/cag_data.csv"</span>)<br><br>
+      <span class="comment"># Every transformation is explicit and documented</span><br>
+      <span class="cmd">clean_data</span> <- <span class="cmd">raw_data</span> <span class="flag">|></span><br>
+      &nbsp;&nbsp;<span class="cmd">filter</span>(<span class="cmd">!is.na</span>(revenue)) <span class="comment"># Drop rows with missing revenue figures</span><br><br>
+      <span class="comment"># Write to processed — this file is fully regeneratable</span><br>
+      <span class="cmd">write.csv</span>(clean_data, <span class="string">"data/processed/cag_data_clean.csv"</span>)
+    </div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">One exception worth naming</div>
+    <p>Very large raw files sometimes can't live in Git comfortably (Chapter 3's <code>.gitignore</code> covers this). The rule still applies even when the file isn't version-controlled — "never hand-edit raw data" is a workflow discipline, not just a Git one.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: The README as a Map →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 6 · Section 6</div>
+  <h2>The README as a Map</h2>
+  <p class="section-subtitle">One file that lets anyone — including future you — orient themselves in under a minute.</p>
+
+  <h3>What a good project README actually answers</h3>
+  <p>Chapter 3 introduced <code>README.md</code> as a project's front page on GitHub. For a well-organized project, it earns that role by answering four questions immediately, without requiring anyone to open a single script first:</p>
+
+  <p>✦ <strong>What is this project?</strong> One or two sentences — the research question or purpose.<br>
+     ✦ <strong>How do I reproduce it?</strong> The exact sequence of steps, referencing the numbered scripts from Section 2.<br>
+     ✦ <strong>Where does the data come from?</strong> Source, access method, and any restrictions.<br>
+     ✦ <strong>What's the folder structure?</strong> A short map, so no one has to guess what <code>output/</code> versus <code>data/processed/</code> contains.</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">📄 A complete example, combining every chapter so far<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <div class="terminal">
+        <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">README.md</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+        <div class="terminal-body">
+<span class="cmd"># Fiscal Connectedness in Indian States</span><br><br>
+<span class="output">Analysis of fiscal spillovers across Indian states</span><br>
+<span class="output">using the Diebold-Yilmaz framework.</span><br><br>
+<span class="cmd">## How to reproduce</span><br>
+<span class="output">1. Clone this repository (see Chapter 3)</span><br>
+<span class="output">2. Open fiscal-project.Rproj in RStudio</span><br>
+<span class="output">3. Run renv::restore() to install exact package versions (Chapter 5)</span><br>
+<span class="output">4. Run code/01_clean_data.R, then 02_run_model.R, then 03_make_figures.R</span><br><br>
+<span class="cmd">## Data</span><br>
+<span class="output">Raw data (data/raw/) is sourced from CAG State Finance</span><br>
+<span class="output">Accounts, downloaded via the pipeline described in [link].</span><br>
+<span class="output">Never edit files in data/raw/ directly — see code/01_clean_data.R</span><br>
+<span class="output">for all cleaning steps.</span><br><br>
+<span class="cmd">## Structure</span><br>
+<span class="output">data/     — raw and processed data</span><br>
+<span class="output">code/     — numbered scripts, run in order</span><br>
+<span class="output">output/   — tables and figures, fully regeneratable</span><br>
+<span class="output">paper/    — manuscript drafts</span><br><br>
+<span class="cmd">## Authors</span><br>
+<span class="output">- Anoop S Kumar (GIFT, Thiruvananthapuram)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Write it early, not at the end</div>
+    <p>A README written after a project is "done" tends to describe the project as it currently is. A README written and updated as you go becomes a genuine map — and forces you to notice, in the moment, when your own folder structure has drifted from something explainable.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: Building a Reusable Template →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 6 · Section 7</div>
+  <h2>Building a Reusable Template</h2>
+  <p class="section-subtitle">Set this up once. Reuse it for every project from now on.</p>
+
+  <h3>Why a template pays for itself immediately</h3>
+  <p>Every project in this chapter has used the same folder structure. Rather than recreating it by hand each time, it's worth building it once as a template you copy for every new project — turning "good organization" from a decision you make each time into a default you start from.</p>
+
+  <h3>Creating the structure</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — build the skeleton, using Chapter 2's mkdir and touch</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">mkdir</span> <span class="string">-p project-template/data/raw project-template/data/processed</span><br>
+      <span class="prompt">$</span> <span class="cmd">mkdir</span> <span class="string">-p project-template/code project-template/output/tables project-template/output/figures</span><br>
+      <span class="prompt">$</span> <span class="cmd">mkdir</span> <span class="string">project-template/paper</span><br>
+      <span class="prompt">$</span> <span class="cmd">touch</span> <span class="string">project-template/README.md project-template/.gitignore</span>
+    </div>
+  </div>
+  <p>The <code>-p</code> flag on <code>mkdir</code> creates any necessary parent folders along the way — useful for building nested structures like <code>data/raw</code> in a single command.</p>
+
+  <h3>Turning it into a genuine starting point</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content">Add a starter <code>.gitignore</code> (Chapter 3's researcher toolkit has a ready example) and a README skeleton with the four sections from Section 6.</div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content">Run <code>git init</code> (Chapter 3) and <code>renv::init()</code> (Chapter 5) inside it, so every new project starts already tracked and locked.</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content">Save this whole folder somewhere permanent — even push it to its own GitHub repository, named something like <code>research-project-template</code>.</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content">For every new project, copy this folder and rename it, rather than starting from an empty directory.</div></div>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>A carpenter doesn't redesign their toolbox for every new piece of furniture — they build one well-organized toolbox once, and bring the same one to every job. A project template is that toolbox for research.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: Toolkit & Reference →</button>
+  </div>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 6 · Section 8</div>
+  <h2>Toolkit & Reference</h2>
+  <p class="section-subtitle">Everything from this chapter, in one place.</p>
+
+  <div class="file-tree">
+    <span class="folder">project-name/</span><br>
+    &nbsp;&nbsp;├── <span class="file">README.md</span> <span class="desc">← What, how, where, structure</span><br>
+    &nbsp;&nbsp;├── <span class="file">.gitignore</span> <span class="desc">← From Chapter 3</span><br>
+    &nbsp;&nbsp;├── <span class="file">renv.lock</span> <span class="desc">← From Chapter 5</span><br>
+    &nbsp;&nbsp;├── <span class="file">project-name.Rproj</span> <span class="desc">← Anchors relative paths</span><br>
+    &nbsp;&nbsp;├── <span class="folder">data/</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="folder">raw/</span> <span class="desc">← Never edited by hand</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="folder">processed/</span> <span class="desc">← Always regeneratable</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span> <span class="desc">← 01_, 02_, 03_ ... numbered by order</span><br>
+    &nbsp;&nbsp;├── <span class="folder">output/</span> <span class="desc">← tables/, figures/ — regeneratable</span><br>
+    &nbsp;&nbsp;└── <span class="folder">paper/</span> <span class="desc">← Manuscript drafts</span>
+  </div>
+
+  <h3>The five rules, summarised</h3>
+  <p>✦ Separate files by <strong>function</strong>, not by when they were created.<br>
+     ✦ Name things with <strong>hyphens, leading zeros, and no "final"</strong> — ever.<br>
+     ✦ Use <strong>relative paths</strong>, anchored by a project file (<code>.Rproj</code>).<br>
+     ✦ Treat <strong>raw data as read-only</strong> — every transformation happens in code.<br>
+     ✦ Write the <strong>README as a map</strong>, kept current as the project evolves.</p>
+
+  <h3>Where this fits going forward</h3>
+  <p>This chapter is the third pillar, alongside Git (Chapter 3) and environments (Chapter 5), of a genuinely reproducible project. Chapter 7 builds directly on the <code>data/raw/</code> → <code>data/processed/</code> separation introduced here, going deeper into documenting exactly what happens during that transformation. Chapter 8 then ties the numbered scripts in <code>code/</code> into a single pipeline that runs the entire project — clean, model, figures — with one command.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>Build the template from Section 7 once, this week. Every project after that starts from an organized, already-tracked, already-locked foundation — rather than reinventing the structure, and the discipline, from scratch each time.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-07-data-cleaning-documentation.html">Next Chapter: Data Cleaning & Documentation Habits →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 8;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-05-environment-dependency-management.html">← Ch 5: Environment & Dependency Management</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-07-data-cleaning-documentation.html">Ch 7: Data Cleaning & Documentation Habits →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

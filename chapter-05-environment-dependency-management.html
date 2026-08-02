@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 5: Environment & Dependency Management</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --code-green: #7ee787; --code-blue: #79c0ff; --code-orange: #ffa657; --code-pink: #ff9bce;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  #progress-bar { position:fixed; top:0; left:0; right:0; height:4px; background:var(--border); z-index:1000; }
+  #progress-fill { height:100%; width:0%; background:var(--accent); transition:width 0.4s ease; }
+
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:280px; background:var(--sidebar-bg); color:var(--sidebar-text);
+    padding:1.5rem 0; position:fixed; top:0; bottom:0; left:0;
+    overflow-y:auto; z-index:100; transition:transform 0.3s ease;
+  }
+  .sidebar-header { padding:0 1.25rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:0.5rem; }
+  .sidebar-header .book-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.1em; color:rgba(255,255,255,0.4); font-weight:700; margin-bottom:0.4rem; }
+  .sidebar-header h1 { font-family:var(--font-display); font-size:1.1rem; color:#fff; font-weight:700; line-height:1.35; }
+  .sidebar-header p { font-size:0.78rem; color:var(--sidebar-text); margin-top:0.4rem; opacity:0.7; }
+  .nav-item {
+    display:flex; align-items:center; gap:0.6rem;
+    padding:0.5rem 1.25rem; cursor:pointer;
+    font-size:0.86rem; transition:all 0.2s;
+    border-left:3px solid transparent;
+    text-decoration:none; color:var(--sidebar-text);
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+  .nav-item.active { background:rgba(46,164,79,0.12); color:#fff; border-left-color:var(--sidebar-active); }
+  .nav-number {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.7rem; font-weight:600; flex-shrink:0;
+  }
+  .nav-item.active .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number { background:var(--sidebar-active); color:#fff; }
+  .nav-item.completed .nav-number::after { content:'✓'; }
+  .nav-item.completed .nav-num-text { display:none; }
+
+  .menu-toggle {
+    display:none; position:fixed; top:12px; left:12px;
+    z-index:200; background:var(--sidebar-bg); color:#fff;
+    border:none; border-radius:8px; padding:8px 12px; font-size:1.2rem; cursor:pointer;
+  }
+
+  .main { flex:1; margin-left:280px; padding:2.5rem 2rem; max-width:100%; }
+  .section { display:none; max-width:740px; margin:0 auto; animation:fadeIn 0.35s ease; }
+  .section.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .chapter-eyebrow { font-size:0.78rem; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.4rem; }
+  .section h2 { font-family:var(--font-display); font-size:1.9rem; font-weight:700; margin-bottom:0.4rem; line-height:1.25; }
+  .section-subtitle { font-size:1.05rem; color:var(--text-muted); margin-bottom:2rem; line-height:1.5; }
+  .section h3 { font-size:1.2rem; font-weight:700; margin:2rem 0 0.7rem; color:var(--text); }
+  .section p { margin-bottom:1rem; }
+  .section a { color:var(--purple); }
+
+  .analogy { background:var(--purple-light); border-left:4px solid var(--purple); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .analogy-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .note { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .note-label { font-weight:700; font-size:0.78rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .warning { background:var(--warn-bg); border-left:4px solid var(--warn-border); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .warning-label { font-weight:700; font-size:0.78rem; color:#9a6700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+  .info { background:var(--blue-light); border-left:4px solid var(--blue); padding:1rem 1.2rem; border-radius:0 8px 8px 0; margin:1.2rem 0; }
+  .info-label { font-weight:700; font-size:0.78rem; color:var(--blue); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+
+  .terminal { background:var(--code-bg); border-radius:10px; margin:1.2rem 0; overflow:hidden; }
+  .terminal-bar { background:#2d333b; padding:0.45rem 1rem; display:flex; align-items:center; justify-content:space-between; }
+  .terminal-dots { display:flex; gap:6px; }
+  .terminal-dots span { width:10px; height:10px; border-radius:50%; }
+  .terminal-dots span:nth-child(1){background:#f85149} .terminal-dots span:nth-child(2){background:#f0c75e} .terminal-dots span:nth-child(3){background:#56d364}
+  .terminal-title { font-family:var(--font-code); font-size:0.72rem; color:#768390; }
+  .copy-btn { background:rgba(255,255,255,0.1); border:none; color:#768390; font-size:0.72rem; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:var(--font-code); }
+  .copy-btn:hover { background:rgba(255,255,255,0.18); color:#c9d1d9; }
+  .terminal-body { padding:0.9rem 1.2rem; font-family:var(--font-code); font-size:0.85rem; color:var(--code-text); line-height:1.85; overflow-x:auto; }
+  .terminal-body .prompt{color:var(--code-green)} .terminal-body .cmd{color:#fff} .terminal-body .comment{color:#768390}
+  .terminal-body .output{color:#8b949e} .terminal-body .flag{color:var(--code-orange)} .terminal-body .string{color:var(--code-blue)}
+  .terminal-body .key{color:var(--code-pink)}
+
+  .knowledge-check { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:1.4rem; margin:1.5rem 0; }
+  .kc-label { font-weight:700; font-size:0.78rem; color:var(--purple); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.5rem; }
+  .kc-question { font-weight:600; margin-bottom:0.7rem; font-size:1rem; }
+  .kc-options { display:flex; flex-direction:column; gap:0.45rem; }
+  .kc-option { padding:0.6rem 1rem; border:1.5px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.92rem; transition:all 0.2s; background:var(--bg); }
+  .kc-option:hover { border-color:var(--purple); background:var(--purple-light); }
+  .kc-option.correct { border-color:var(--accent); background:var(--accent-light); pointer-events:none; }
+  .kc-option.wrong { border-color:#f85149; background:#ffeef0; pointer-events:none; }
+  .kc-option.disabled { pointer-events:none; opacity:0.5; }
+  .kc-explanation { margin-top:0.7rem; padding:0.7rem; background:var(--accent-light); border-radius:6px; font-size:0.9rem; display:none; }
+  .kc-explanation.show { display:block; }
+
+  .expandable { border:1.5px solid var(--border); border-radius:8px; margin:1.2rem 0; overflow:hidden; }
+  .expandable-header { padding:0.75rem 1rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:600; background:var(--bg); font-size:0.92rem; }
+  .expandable-header:hover { background:#eef0f3; }
+  .expandable-arrow { transition:transform 0.3s; font-size:0.8rem; color:var(--text-muted); }
+  .expandable.open .expandable-arrow { transform:rotate(90deg); }
+  .expandable-body { padding:0 1rem; max-height:0; overflow:hidden; transition:max-height 0.3s ease, padding 0.3s ease; }
+  .expandable.open .expandable-body { padding:1rem; max-height:4000px; }
+
+  .nav-buttons { display:flex; justify-content:space-between; margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+  .nav-btn { padding:0.65rem 1.4rem; border-radius:8px; font-size:0.92rem; cursor:pointer; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--text); transition:all 0.2s; font-family:var(--font-body); }
+  .nav-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .nav-btn.primary:hover { background:#278c41; }
+  .nav-btn:disabled { opacity:0.3; pointer-events:none; }
+
+  code { font-family:var(--font-code); background:#eff1f3; padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e; }
+
+  .steps { counter-reset:step; margin:1rem 0; }
+  .step { display:flex; gap:1rem; margin-bottom:1.1rem; align-items:flex-start; }
+  .step-num { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; margin-top:2px; }
+  .step-content { flex:1; }
+
+  .file-tree { font-family:var(--font-code); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.9; margin:1rem 0; }
+  .file-tree .folder{color:var(--purple);font-weight:600} .file-tree .file{color:var(--text)} .file-tree .desc{color:var(--text-muted);font-family:var(--font-body);font-size:0.8rem}
+
+  .flow { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:1.5rem 0; }
+  .flow-box { background:var(--surface); border:2px solid var(--border); border-radius:10px; padding:0.65rem 1rem; text-align:center; min-width:110px; }
+  .flow-box.highlight { border-color:var(--accent); background:var(--accent-light); }
+  .flow-box strong { display:block; font-size:0.9rem; }
+  .flow-box small { color:var(--text-muted); font-size:0.75rem; }
+  .flow-arrow { font-size:1.3rem; color:var(--text-muted); padding:0 0.35rem; flex-shrink:0; }
+
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.4rem 0; }
+  .compare-card { border:1.5px solid var(--border); border-radius:10px; padding:1.1rem; background:var(--surface); }
+  .compare-card h4 { font-size:0.98rem; margin-bottom:0.5rem; }
+  .compare-card p { font-size:0.85rem; color:var(--text-muted); margin-bottom:0; }
+  .compare-card.r-card { border-color:#79c0ff; }
+  .compare-card.py-card { border-color:#ffa657; }
+
+  @media(max-width:768px) {
+    .sidebar{transform:translateX(-100%);width:270px} .sidebar.open{transform:translateX(0)}
+    .menu-toggle{display:block} .main{margin-left:0;padding:3.5rem 1.1rem 2rem}
+    .section h2{font-size:1.5rem} .flow{flex-direction:column;gap:0} .flow-arrow{transform:rotate(90deg);padding:0.2rem 0}
+    .compare-grid{grid-template-columns:1fr}
+  }
+</style>
+<!-- BOOK-NAV-CSS -->
+<style>
+/* ── Between-chapter navigation bar ── */
+.book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.5rem;
+  background: #1b1f24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: transparent;
+  color: #c9d1d9;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.book-nav-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  border-color: rgba(255,255,255,0.35);
+}
+.book-nav-btn.home-btn {
+  background: rgba(46,164,79,0.15);
+  border-color: #2ea44f;
+  color: #7ee787;
+}
+.book-nav-btn.home-btn:hover {
+  background: rgba(46,164,79,0.28);
+  color: #fff;
+}
+.book-nav-btn.disabled-btn {
+  opacity: 0.28;
+  pointer-events: none;
+  cursor: default;
+}
+.book-nav-title {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.35);
+  text-align: center;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* Bottom nav */
+.book-nav-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  margin-top: 2rem;
+  border-top: 1.5px solid #d0d7de;
+  background: #f6f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.book-nav-bottom .book-nav-btn {
+  background: #fff;
+  border-color: #d0d7de;
+  color: #1f2328;
+}
+.book-nav-bottom .book-nav-btn:hover {
+  border-color: #2ea44f;
+  color: #2ea44f;
+}
+.book-nav-bottom .home-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+}
+.book-nav-bottom .home-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+}
+.book-nav-bottom .book-nav-title {
+  color: #656d76;
+}
+@media(max-width:600px) {
+  .book-nav, .book-nav-bottom { padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .book-nav-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
+  .book-nav-title { display: none; }
+}
+</style>
+<!-- /BOOK-NAV-CSS -->
+<style>
+/* ── Contents button inside section nav-buttons ── */
+.nav-btn.contents-btn {
+  background: #dafbe1;
+  border-color: #2ea44f;
+  color: #1a7f37;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.contents-btn:hover {
+  background: #2ea44f;
+  color: #fff;
+  border-color: #2ea44f;
+}
+.nav-btn.next-chapter-btn {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.next-chapter-btn:hover {
+  background: #0550ae;
+  border-color: #0550ae;
+}
+.nav-btn.book-complete-btn {
+  background: #8250df;
+  border-color: #8250df;
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.nav-btn.book-complete-btn:hover {
+  background: #6639ba;
+  border-color: #6639ba;
+}
+</style>
+</head>
+<body>
+<!-- BOOK-NAV-TOP -->
+<nav class="book-nav" aria-label="Book navigation">
+  <a class="book-nav-btn" href="chapter-04-using-apis.html" title="Chapter 4: Using APIs">← Prev</a>
+  <span class="book-nav-title">Chapter 5 of 11: Environment & Dependency Management</span>
+  <a class="book-nav-btn home-btn" href="index.html" title="Table of Contents">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-06-project-file-organization.html" title="Chapter 6: Project & File Organization">Next →</a>
+</nav>
+<!-- /BOOK-NAV-TOP -->
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<button class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+
+<div class="layout">
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="book-label">The Efficient Researcher — Chapter 5</div>
+    <h1>Environment & Dependency Management</h1>
+    <p>Why it worked yesterday and doesn't today</p>
+  </div>
+  <a class="nav-item active" onclick="goTo(0)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">1</span></span> The Problem</a>
+  <a class="nav-item" onclick="goTo(1)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">2</span></span> Packages & Why Versions Matter</a>
+  <a class="nav-item" onclick="goTo(2)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">3</span></span> Environments as Toolboxes</a>
+  <a class="nav-item" onclick="goTo(3)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">4</span></span> Reading a Lock File</a>
+  <a class="nav-item" onclick="goTo(4)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">5</span></span> Creating an Environment (renv)</a>
+  <a class="nav-item" onclick="goTo(5)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">6</span></span> The Python Equivalent</a>
+  <a class="nav-item" onclick="goTo(6)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">7</span></span> Sharing with Collaborators</a>
+  <a class="nav-item" onclick="goTo(7)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">8</span></span> Common Pitfalls</a>
+  <a class="nav-item" onclick="goTo(8)" href="javascript:void(0)"><span class="nav-number"><span class="nav-num-text">9</span></span> Toolkit & Reference</a>
+</nav>
+
+<main class="main">
+
+<!-- SECTION 1 -->
+<div class="section active" id="s0">
+  <div class="chapter-eyebrow">Chapter 5 · Section 1</div>
+  <h2>The Problem</h2>
+  <p class="section-subtitle">"It worked when I submitted it." Six words that describe a huge share of irreproducible research.</p>
+
+  <p>You finish a paper. The code runs perfectly, the tables generate correctly, everything is submitted and, eventually, accepted. Eight months later, a referee asks for one more robustness check. You open the same script, on the same laptop, and it throws an error on line one — a function that doesn't exist anymore, or exists but behaves differently now.</p>
+
+  <p>Nothing about your code changed. What changed is quieter and easier to miss: one of the packages you rely on — <code>dplyr</code>, <code>tidyverse</code>, <code>numpy</code>, whatever it may be — released a new version sometime in those eight months, and your R or Python installation updated it automatically, or you updated it yourself without thinking twice. The new version works differently in some small way your script depended on, and your once-working analysis is now silently broken.</p>
+
+  <h3>"Works on my machine" isn't a joke, it's a diagnosis</h3>
+  <p>This phrase is common enough in software circles to be a running joke, but for a researcher it describes something quite serious: a result that cannot be trusted to reproduce anywhere except the one specific laptop, with its one specific, un-recorded combination of package versions, that happened to produce it. Move to a co-author's machine, a university replication server, or simply your own laptop after a routine software update, and the result may quietly change or stop running altogether.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Imagine a recipe that says "add flour." If your flour today is a different brand, milled slightly differently, from the flour you used last year, the same recipe can produce a noticeably different result — even though nothing in the written recipe changed. The recipe was never specific enough about which flour, and now that gap matters.</p>
+    <p>A script that says <code>library(dplyr)</code> without specifying <em>which version</em> of dplyr has exactly the same gap.</p>
+  </div>
+
+  <h3>Why this problem is easy to miss for years</h3>
+  <p>Most of the time, package updates are harmless — a new version adds features or fixes bugs without changing anything your specific script relies on. This is precisely what makes the problem dangerous: it stays invisible for long stretches, then appears suddenly and without warning, often at the least convenient moment — during a revision, a replication attempt, or a demonstration in front of a class.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">Why might a script that worked eight months ago suddenly fail, even though you haven't touched the code?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Your computer's hardware degraded over time</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">One of the packages the script depends on was updated to a newer version that behaves differently</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Scripts naturally stop working after a certain amount of time</div>
+    </div>
+    <div class="kc-explanation">Package updates happen quietly, often automatically, and can change how a function behaves — breaking scripts that were never pinned to a specific, known-working version.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" disabled>← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(1)">Next: Packages & Versions →</button>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s1">
+  <div class="chapter-eyebrow">Chapter 5 · Section 2</div>
+  <h2>Packages & Why Versions Matter</h2>
+  <p class="section-subtitle">A quick refresher before we fix the problem — what exactly is being installed, updated, and depended on.</p>
+
+  <h3>What is a package?</h3>
+  <p>A <strong>package</strong> (sometimes called a <strong>library</strong>) is a bundle of pre-written code that adds capabilities to R or Python without you having to write them yourself. <code>ggplot2</code> gives you plotting tools; <code>dplyr</code> gives you data manipulation verbs; <code>pandas</code> in Python does something similar. You install a package once, then use it in script after script with a single line like <code>library(dplyr)</code> or <code>import pandas</code>.</p>
+
+  <h3>What is a version?</h3>
+  <p>Packages are actively maintained software, and like any software, they change over time — bugs get fixed, features get added, and occasionally, existing behavior changes in ways that aren't backward-compatible. Each of these changes is captured by a <strong>version number</strong>, typically written as three numbers separated by dots, like <code>1.4.2</code>.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Reading a version number</span><span></span></div>
+    <div class="terminal-body">
+      <span class="key">1</span>.<span class="key">4</span>.<span class="key">2</span><br>
+      <span class="comment">↑ Major — big changes, may break old code</span><br>
+      <span class="comment">&nbsp;&nbsp;↑ Minor — new features, usually safe</span><br>
+      <span class="comment">&nbsp;&nbsp;&nbsp;&nbsp;↑ Patch — small bug fixes, almost always safe</span>
+    </div>
+  </div>
+
+  <p>This convention — known as <strong>semantic versioning</strong> — is a widely followed (though not universally enforced) promise: a jump in the first number is a signal that something meaningful may have changed in how the package behaves, while jumps in the later numbers are usually safe.</p>
+
+  <h3>Check what's installed right now</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R Console</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">></span> <span class="cmd">packageVersion</span>(<span class="string">"dplyr"</span>)<br>
+      <span class="output">[1] '1.1.4'</span>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="note-label">The core insight of this whole chapter</div>
+    <p>Writing <code>library(dplyr)</code> in your script records <em>that</em> you used dplyr. It records nothing about <em>which version</em>. Two people — or the same person, twice, a year apart — can run identical code and load entirely different versions of the same package without either script saying so. Everything in the rest of this chapter exists to close that gap.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(0)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(2)">Next: Environments as Toolboxes →</button>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s2">
+  <div class="chapter-eyebrow">Chapter 5 · Section 3</div>
+  <h2>Environments as Isolated Toolboxes</h2>
+  <p class="section-subtitle">The fix isn't "never update." It's "let each project keep its own set of tools."</p>
+
+  <h3>The core idea</h3>
+  <p>An <strong>environment</strong> is an isolated, self-contained set of packages — at specific versions — associated with one particular project. Instead of one global installation of R or Python shared across every project on your computer (where updating a package for Project B might silently break Project A), each project gets its own private toolbox that nothing else can disturb.</p>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>Imagine a shared workshop toolbox used for every project in the house. Upgrade the drill for one project, and every other project now uses that same upgraded drill too — whether or not it's actually compatible with what they need. An environment is like giving <em>each project its own dedicated toolbox</em>, with its own drill, its own exact set of tools, completely unaffected by whatever gets added or upgraded in any other project's toolbox.</p>
+  </div>
+
+  <h3>What this actually prevents</h3>
+  <p>✦ Updating a package for a new project no longer risks silently breaking an old one.<br>
+     ✦ A collaborator setting up your project gets <em>exactly</em> the package versions you used — not whatever happens to be current the day they install.<br>
+     ✦ Returning to a two-year-old project reconstructs the exact working setup, rather than fighting against however your packages have drifted since.</p>
+
+  <h3>The two most common tools</h3>
+  <div class="compare-grid">
+    <div class="compare-card r-card">
+      <h4>renv (for R)</h4>
+      <p>Creates a project-specific package library, records exact versions in a lock file, and lets anyone restore that exact set with one command.</p>
+    </div>
+    <div class="compare-card py-card">
+      <h4>venv / conda (for Python)</h4>
+      <p>Same underlying idea — an isolated, project-specific set of packages — implemented for the Python ecosystem. venv is built-in; conda additionally manages non-Python dependencies.</p>
+    </div>
+  </div>
+
+  <p>The rest of this chapter focuses primarily on <strong>renv</strong>, since it's the R-native tool and most directly relevant to your own workflow — with a brief parallel look at the Python equivalent in Section 6, for anyone who works across both.</p>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What problem does a project-specific environment solve?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, true)">It stops a package update in one project from silently affecting other, unrelated projects</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It makes your code run faster</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">It automatically fixes bugs in your own code</div>
+    </div>
+    <div class="kc-explanation">Environments isolate each project's dependencies from every other project — and from whatever changes happen to your computer's global package installation over time.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(1)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(3)">Next: Reading a Lock File →</button>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s3">
+  <div class="chapter-eyebrow">Chapter 5 · Section 4</div>
+  <h2>Reading a Lock File</h2>
+  <p class="section-subtitle">The single file that makes everything in this chapter actually work.</p>
+
+  <h3>What is a lock file?</h3>
+  <p>A <strong>lock file</strong> is a plain text file that records the exact version of every package your project depends on, at the moment things were working correctly. For R's renv, this file is called <code>renv.lock</code>, and it's written in JSON — the same structured format you may already recognize from the API chapter, if you've read it.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">renv.lock (simplified excerpt)</span><span></span></div>
+    <div class="terminal-body">{<br>
+&nbsp;&nbsp;<span class="key">"R"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Version"</span>: <span class="output">"4.3.2"</span><br>
+&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;<span class="key">"Packages"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"dplyr"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Version"</span>: <span class="output">"1.1.4"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Repository"</span>: <span class="output">"CRAN"</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"ggplot2"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Version"</span>: <span class="output">"3.5.1"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Repository"</span>: <span class="output">"CRAN"</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;}<br>
+}</div>
+  </div>
+
+  <h3>Reading this line by line</h3>
+  <p>The top-level <code>"R"</code> entry records the exact R version the project was built with — even R itself changes over time in ways that occasionally matter. Under <code>"Packages"</code>, every dependency gets its own entry recording exactly which version was in use, and where it came from (<code>CRAN</code> is R's main package repository).</p>
+
+  <p>This file isn't meant to be edited by hand. It's generated and updated automatically as you work, and its entire purpose is to be <em>read</em> — by renv itself, or by a curious collaborator — as the definitive, unambiguous record of what "working" actually meant for this project.</p>
+
+  <div class="note">
+    <div class="note-label">Why this belongs in version control</div>
+    <p>If you've read Chapter 3 on Git, this is the payoff: <code>renv.lock</code> is a plain text file, which means it commits and diffs beautifully. A pull request that updates a package version shows up as a clean, reviewable change to this file — exactly like any other change to your code.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(2)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(4)">Next: Creating an Environment →</button>
+  </div>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s4">
+  <div class="chapter-eyebrow">Chapter 5 · Section 5</div>
+  <h2>Creating an Environment with renv</h2>
+  <p class="section-subtitle">From zero to a locked, reproducible project — five commands.</p>
+
+  <h3>Step 1: Install renv (once, ever)</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R Console</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">></span> <span class="cmd">install.packages</span>(<span class="string">"renv"</span>)
+    </div>
+  </div>
+
+  <h3>Step 2: Turn a project into an renv project</h3>
+  <p>Navigate to your project folder (using <code>cd</code>, from Chapter 2) and, inside R, run:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R Console — run once per project</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">></span> <span class="cmd">renv::init</span>()<br>
+      <span class="output">* Initializing project...</span><br>
+      <span class="output">* Discovering package dependencies... Done!</span><br>
+      <span class="output">* Copying packages into the project library... Done!</span>
+    </div>
+  </div>
+  <p>This creates a private package library just for this project, plus an <code>renv.lock</code> file recording exactly what's in it — and, importantly, an <code>.Rprofile</code> file that automatically activates this project-specific environment every time you open the project.</p>
+
+  <h3>Step 3: Work normally</h3>
+  <p>Install and use packages exactly as you always have — <code>install.packages()</code>, <code>library()</code> — but now everything installs into this project's private library rather than your computer's shared, global one.</p>
+
+  <h3>Step 4: Save the current state to the lock file</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R Console — run whenever your dependencies change</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">></span> <span class="cmd">renv::snapshot</span>()<br>
+      <span class="output">* Snapshot written to renv.lock</span>
+    </div>
+  </div>
+  <p><strong>Snapshot</strong> is the command that updates <code>renv.lock</code> to match whatever packages and versions are currently installed in the project. Run it any time you add a new package, or before committing your work — think of it as "save the current toolbox state," the same mental motion as a Git commit, but for dependencies instead of code.</p>
+
+  <h3>Step 5: Restore an environment (yours, later, or a collaborator's)</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">R Console — run after cloning or reopening an old project</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">></span> <span class="cmd">renv::restore</span>()<br>
+      <span class="output">* Installing packages from renv.lock...</span><br>
+      <span class="output">* dplyr [1.1.4] ... installed</span><br>
+      <span class="output">* ggplot2 [3.5.1] ... installed</span>
+    </div>
+  </div>
+  <p><strong>Restore</strong> reads <code>renv.lock</code> and installs precisely those package versions — no more, no less. This is the command that turns "it worked on my machine" into "it works on any machine, exactly the same way."</p>
+
+  <div class="flow">
+    <div class="flow-box"><strong>renv::init()</strong><small>Start tracking</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>Work normally</strong><small>Install packages</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box highlight"><strong>renv::snapshot()</strong><small>Save exact state</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><strong>renv::restore()</strong><small>Recreate it, anywhere</small></div>
+  </div>
+
+  <div class="knowledge-check">
+    <div class="kc-label">✦ Quick check</div>
+    <div class="kc-question">What does renv::snapshot() actually do?</div>
+    <div class="kc-options">
+      <div class="kc-option" onclick="checkAnswer(this, false)">Installs new packages you don't have yet</div>
+      <div class="kc-option" onclick="checkAnswer(this, true)">Records the currently installed package versions into renv.lock</div>
+      <div class="kc-option" onclick="checkAnswer(this, false)">Deletes packages you're no longer using</div>
+    </div>
+    <div class="kc-explanation">Snapshot is a save operation — it writes down the current state of your project's library into the lock file, so that state can be restored later, by you or anyone else.</div>
+  </div>
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(3)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(5)">Next: The Python Equivalent →</button>
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s5">
+  <div class="chapter-eyebrow">Chapter 5 · Section 6</div>
+  <h2>The Python Equivalent</h2>
+  <p class="section-subtitle">If you ever step outside R — the same idea, different commands.</p>
+
+  <p>Since some research workflows mix R with Python (for web scraping, certain machine learning tools, or specific APIs), it's worth recognizing the equivalent concept there too. The mental model is identical to renv — an isolated, project-specific set of packages, saved to a file that anyone can use to recreate it exactly.</p>
+
+  <h3>venv — Python's built-in option</h3>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">python3 -m venv env</span>       <span class="comment"># Create an isolated environment named "env"</span><br>
+      <span class="prompt">$</span> <span class="cmd">source env/bin/activate</span>   <span class="comment"># Activate it (Mac/Linux)</span><br>
+      <span class="prompt">$</span> <span class="cmd">pip install pandas</span>        <span class="comment"># Installs into THIS environment only</span><br>
+      <span class="prompt">$</span> <span class="cmd">pip freeze > requirements.txt</span> <span class="comment"># The Python equivalent of renv::snapshot()</span>
+    </div>
+  </div>
+
+  <p>The resulting <code>requirements.txt</code> plays the same role as <code>renv.lock</code> — a plain text record of exact package versions, meant to be committed to Git alongside your code.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">requirements.txt</span><span></span></div>
+    <div class="terminal-body">
+pandas==2.2.1<br>
+numpy==1.26.4<br>
+requests==2.31.0
+    </div>
+  </div>
+
+  <p>Someone else recreates your exact environment with a single command:</p>
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Terminal — the Python equivalent of renv::restore()</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+      <span class="prompt">$</span> <span class="cmd">pip install -r requirements.txt</span>
+    </div>
+  </div>
+
+  <div class="info">
+    <div class="info-label">If you only work in R</div>
+    <p>This section is here for completeness — feel free to skip ahead if Python isn't part of your workflow. The important takeaway is simply recognizing <code>requirements.txt</code> if you ever see one in a colleague's shared Python project; you now know exactly what it's for.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(4)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(6)">Next: Sharing with Collaborators →</button>
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s6">
+  <div class="chapter-eyebrow">Chapter 5 · Section 7</div>
+  <h2>Sharing with Collaborators</h2>
+  <p class="section-subtitle">Putting Chapters 3 and 5 together — the moment this all clicks into place.</p>
+
+  <h3>The complete workflow</h3>
+  <p>This is where version control and environment management meet. Once your project uses renv, your Git repository should include the <code>renv.lock</code> file (and a small companion folder, <code>renv/</code>, that renv manages automatically) alongside your actual code.</p>
+
+  <div class="file-tree">
+    <span class="folder">fiscal-connectedness-project/</span><br>
+    &nbsp;&nbsp;├── <span class="file">renv.lock</span> <span class="desc">← Commit this — the exact recipe</span><br>
+    &nbsp;&nbsp;├── <span class="file">.Rprofile</span> <span class="desc">← Commit this — auto-activates renv</span><br>
+    &nbsp;&nbsp;├── <span class="folder">renv/</span> <span class="desc">← Commit the small activation files inside; the actual installed packages are ignored via .gitignore</span><br>
+    &nbsp;&nbsp;├── <span class="folder">code/</span><br>
+    &nbsp;&nbsp;└── <span class="folder">data/</span>
+  </div>
+
+  <h3>What a collaborator experiences</h3>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><strong>They clone your repository</strong> (Chapter 3): <code>git clone ...</code></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><strong>They open the project in R.</strong> Because of the <code>.Rprofile</code> file, renv activates automatically and notices the project's library doesn't match <code>renv.lock</code> yet.</div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><strong>They run <code>renv::restore()</code></strong>. Every package installs at exactly the version you used — not whatever happens to be current on their machine.</div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><strong>Your script just runs.</strong> No debugging a mysterious version mismatch, no back-and-forth emails asking "what version of dplyr are you using?"</div></div>
+  </div>
+
+  <div class="analogy">
+    <div class="analogy-label">Real-world analogy</div>
+    <p>This is the difference between handing someone a finished dish and saying "figure out the recipe yourself," versus handing them the exact recipe card, with exact measurements, that produced it. <code>renv.lock</code> is that recipe card — for your project's computational ingredients.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(5)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(7)">Next: Common Pitfalls →</button>
+  </div>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s7">
+  <div class="chapter-eyebrow">Chapter 5 · Section 8</div>
+  <h2>Common Pitfalls</h2>
+  <p class="section-subtitle">Where this workflow tends to trip people up, and how to get unstuck.</p>
+
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "I forgot to snapshot before committing"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What happens:</strong> You install a new package, use it in your script, commit your code — but never ran <code>renv::snapshot()</code>, so <code>renv.lock</code> still doesn't know about it. A collaborator restores the environment and your script fails on a missing package.</p>
+      <p><strong>Fix:</strong> Make <code>renv::snapshot()</code> part of your pre-commit habit, the same way <code>git status</code> is — a quick check before every commit that touches your analysis.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "renv::restore() is taking forever"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What's happening:</strong> This is normal the first time — it's downloading and installing every package from scratch, which can take several minutes for a project with many dependencies. Subsequent restores are much faster, since renv caches packages across projects.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ A package version in the lock file no longer exists anywhere<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>What happens:</strong> Very rarely, an old package version gets pulled from CRAN entirely. <code>renv::restore()</code> will fail to find it.</p>
+      <p><strong>Fix:</strong> This is uncommon but not impossible over a period of years. renv supports fallback repositories and archived package sources for exactly this situation — worth researching if you hit it, since the fix depends on the specific package involved.</p>
+    </div>
+  </div>
+  <div class="expandable" onclick="toggleExpand(this)">
+    <div class="expandable-header">❌ "Do I need to commit the whole renv/ folder?"<span class="expandable-arrow">▶</span></div>
+    <div class="expandable-body">
+      <p><strong>Short answer:</strong> Only part of it. renv automatically creates a <code>.gitignore</code> entry that excludes the actual installed package files (which are large and machine-specific) while keeping the small activation scripts that make the automatic setup work. You generally don't need to think about this — renv handles the split for you.</p>
+    </div>
+  </div>
+
+  <div class="warning">
+    <div class="warning-label">The habit that prevents most problems</div>
+    <p>Run <code>renv::snapshot()</code> right before every commit that adds or changes a package — the same reflex as checking <code>git status</code>. It takes seconds and closes the single most common gap in this whole workflow.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(6)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <button class="nav-btn primary" onclick="goTo(8)">Next: Toolkit & Reference →</button>
+  </div>
+</div>
+
+<!-- SECTION 9 -->
+<div class="section" id="s8">
+  <div class="chapter-eyebrow">Chapter 5 · Section 9</div>
+  <h2>Toolkit & Reference</h2>
+  <p class="section-subtitle">Everything from this chapter, in one place.</p>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">renv Command Reference (R Console)</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="comment"># ─── One-time setup ─────────────────────</span><br>
+<span class="cmd">install.packages("renv")</span>  <span class="comment"># Install renv itself, once</span><br><br>
+<span class="comment"># ─── Per-project setup ──────────────────</span><br>
+<span class="cmd">renv::init()</span>              <span class="comment"># Turn current folder into an renv project</span><br><br>
+<span class="comment"># ─── Daily workflow ─────────────────────</span><br>
+<span class="cmd">renv::snapshot()</span>          <span class="comment"># Save current package versions to renv.lock</span><br>
+<span class="cmd">renv::restore()</span>           <span class="comment"># Install exact versions FROM renv.lock</span><br>
+<span class="cmd">renv::status()</span>            <span class="comment"># Check if your library matches renv.lock</span>
+    </div>
+  </div>
+
+  <div class="terminal">
+    <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="terminal-title">Python Equivalent Reference (Terminal)</span><button class="copy-btn" onclick="copyCmd(this, event)">Copy</button></div>
+    <div class="terminal-body">
+<span class="cmd">python3 -m venv env</span>            <span class="comment"># Create an environment</span><br>
+<span class="cmd">source env/bin/activate</span>        <span class="comment"># Activate it</span><br>
+<span class="cmd">pip freeze > requirements.txt</span>  <span class="comment"># Save exact versions (like renv::snapshot)</span><br>
+<span class="cmd">pip install -r requirements.txt</span> <span class="comment"># Restore exact versions (like renv::restore)</span>
+    </div>
+  </div>
+
+  <h3>The core concepts, summarised</h3>
+  <p>✦ <strong>Package version</strong> — exactly which build of a tool you're using; unrecorded by default.<br>
+     ✦ <strong>Environment</strong> — an isolated, project-specific set of packages, immune to changes elsewhere.<br>
+     ✦ <strong>Lock file</strong> — the plain-text recipe recording exact versions, meant to be committed to Git.<br>
+     ✦ <strong>Snapshot / restore</strong> — saving and recreating that exact recipe, on demand.</p>
+
+  <h3>Where this fits going forward</h3>
+  <p>With Git (Chapter 3) preserving your code's history and renv preserving your code's exact dependencies, your project now has two of the three pillars of reproducibility in place. The third — Chapter 6's project and file organization — is what ties both together into something a stranger, or your own future self, could open cold and immediately understand.</p>
+
+  <div class="note">
+    <div class="note-label">You're ready</div>
+    <p>Try this on your very next project: run <code>renv::init()</code> before you write a single line of analysis code. It costs nothing up front and means you'll never again have to reconstruct, months later, exactly what "working" used to mean.</p>
+  </div>
+
+  <div class="nav-buttons">
+    <button class="nav-btn" onclick="goTo(7)">← Previous</button>
+    <a class="nav-btn contents-btn" href="index.html">🏠 Contents</a>
+    <a class="nav-btn next-chapter-btn" href="chapter-06-project-file-organization.html">Next Chapter: Project & File Organization →</a>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const totalSections = 9;
+let current = 0;
+const visited = new Set([0]);
+
+function goTo(i) {
+  if (i < 0 || i >= totalSections) return;
+  document.querySelectorAll('.section').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('s' + i).classList.add('active');
+  document.querySelectorAll('.nav-item')[i].classList.add('active');
+  if (current < i) visited.add(current);
+  visited.add(i);
+  current = i;
+  document.getElementById('progress-fill').style.width = ((Math.max(...visited) + 1) / totalSections * 100) + '%';
+  document.querySelectorAll('.nav-item').forEach((n, idx) => {
+    if (visited.has(idx) && idx !== current) n.classList.add('completed');
+    else n.classList.remove('completed');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function checkAnswer(el, correct) {
+  const c = el.closest('.knowledge-check');
+  c.querySelectorAll('.kc-option').forEach(o => {
+    if (o === el) o.classList.add(correct ? 'correct' : 'wrong');
+    else o.classList.add('disabled');
+  });
+  if (correct) c.querySelector('.kc-explanation').classList.add('show');
+}
+
+function toggleExpand(el) { if (el.classList.contains('expandable')) el.classList.toggle('open'); }
+
+function copyCmd(btn, e) {
+  e.stopPropagation();
+  const body = btn.closest('.terminal').querySelector('.terminal-body');
+  const text = body.textContent.trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+document.querySelector('.main').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+</script>
+<!-- BOOK-NAV-BOTTOM -->
+<div class="book-nav-bottom">
+  <a class="book-nav-btn" href="chapter-04-using-apis.html">← Ch 4: Using APIs</a>
+  <a class="book-nav-btn home-btn" href="index.html">🏠 Contents</a>
+  <a class="book-nav-btn" href="chapter-06-project-file-organization.html">Ch 6: Project & File Organization →</a>
+</div>
+<!-- /BOOK-NAV-BOTTOM -->
+</body>
+</html>

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Efficient Researcher</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --surface: #ffffff;
+    --sidebar-bg: #1b1f24; --sidebar-text: #c9d1d9; --sidebar-active: #2ea44f;
+    --text: #1f2328; --text-muted: #656d76;
+    --accent: #2ea44f; --accent-light: #dafbe1;
+    --purple: #8250df; --purple-light: #eddeff;
+    --blue: #0969da; --blue-light: #ddf4ff;
+    --border: #d0d7de;
+    --code-bg: #161b22; --code-text: #e6edf3;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-code: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--text); line-height:1.7; font-size:17px; }
+
+  /* ── Hero ── */
+  .hero {
+    background:var(--sidebar-bg);
+    color:#fff;
+    padding:5rem 2rem 4rem;
+    text-align:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .hero::before {
+    content:'';
+    position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse at 20% 80%, rgba(46,164,79,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(130,80,223,0.10) 0%, transparent 60%);
+    pointer-events:none;
+  }
+  .hero-inner { position:relative; max-width:680px; margin:0 auto; }
+  .hero-label {
+    font-size:0.72rem; text-transform:uppercase; letter-spacing:0.14em;
+    color:var(--accent); font-weight:700; margin-bottom:1rem;
+  }
+  .hero h1 {
+    font-family:var(--font-display); font-size:2.8rem; font-weight:700;
+    line-height:1.2; margin-bottom:0.7rem;
+  }
+  .hero-subtitle {
+    font-size:1.15rem; color:var(--sidebar-text); line-height:1.6;
+    max-width:520px; margin:0 auto 1.8rem;
+  }
+  .hero-author {
+    font-size:0.88rem; color:rgba(255,255,255,0.5);
+  }
+  .hero-author strong { color:rgba(255,255,255,0.8); font-weight:600; }
+  .hero-cta {
+    display:inline-block; margin-top:2rem;
+    padding:0.75rem 2rem; border-radius:8px;
+    background:var(--accent); color:#fff; font-weight:600;
+    font-size:1rem; text-decoration:none;
+    transition:background 0.2s;
+    font-family:var(--font-body);
+  }
+  .hero-cta:hover { background:#278c41; }
+
+  /* ── Main ── */
+  .container { max-width:780px; margin:0 auto; padding:3rem 2rem 4rem; }
+
+  .intro { margin-bottom:3rem; }
+  .intro p { margin-bottom:1rem; color:var(--text); }
+
+  /* ── Parts ── */
+  .part { margin-bottom:2.5rem; }
+  .part-header {
+    display:flex; align-items:center; gap:0.8rem;
+    margin-bottom:1rem;
+  }
+  .part-badge {
+    font-family:var(--font-code); font-size:0.68rem; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.05em;
+    padding:0.25rem 0.65rem; border-radius:6px;
+    flex-shrink:0;
+  }
+  .part-i .part-badge   { background:var(--accent-light); color:var(--accent); }
+  .part-ii .part-badge  { background:var(--purple-light); color:var(--purple); }
+  .part-iii .part-badge { background:var(--blue-light); color:var(--blue); }
+  .part-iv .part-badge  { background:#fff8c5; color:#9a6700; }
+  .part-v .part-badge   { background:#ffebe9; color:#cf222e; }
+  .part-title {
+    font-family:var(--font-display); font-size:1.25rem; font-weight:700;
+  }
+
+  /* ── Chapter cards ── */
+  .chapter-list { display:flex; flex-direction:column; gap:0.5rem; }
+  .chapter-card {
+    display:flex; align-items:center; gap:1rem;
+    padding:0.9rem 1.2rem;
+    background:var(--surface);
+    border:1.5px solid var(--border);
+    border-radius:10px;
+    text-decoration:none; color:var(--text);
+    transition:all 0.2s;
+  }
+  .chapter-card:hover {
+    border-color:var(--accent);
+    box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    transform:translateY(-1px);
+  }
+  .chapter-num {
+    width:34px; height:34px; border-radius:50%;
+    background:var(--bg); border:1.5px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-code); font-size:0.78rem; font-weight:700;
+    color:var(--text-muted); flex-shrink:0;
+    transition:all 0.2s;
+  }
+  .chapter-card:hover .chapter-num {
+    background:var(--accent); border-color:var(--accent); color:#fff;
+  }
+  .chapter-info { flex:1; min-width:0; }
+  .chapter-title { font-weight:600; font-size:0.95rem; display:block; }
+  .chapter-desc { font-size:0.82rem; color:var(--text-muted); display:block; margin-top:0.15rem; }
+  .chapter-arrow {
+    font-size:1.1rem; color:var(--border); transition:color 0.2s; flex-shrink:0;
+  }
+  .chapter-card:hover .chapter-arrow { color:var(--accent); }
+
+  /* ── How to use ── */
+  .how-to-use {
+    margin-top:3rem;
+    background:var(--surface);
+    border:1.5px solid var(--border);
+    border-radius:12px;
+    padding:1.6rem 1.8rem;
+  }
+  .how-to-use h2 {
+    font-family:var(--font-display); font-size:1.2rem; margin-bottom:0.8rem;
+  }
+  .how-to-use p { font-size:0.92rem; margin-bottom:0.8rem; }
+  .how-to-use p:last-child { margin-bottom:0; }
+  .how-to-use code {
+    font-family:var(--font-code); background:#eff1f3;
+    padding:0.15em 0.4em; border-radius:4px; font-size:0.86em; color:#cf222e;
+  }
+
+  /* ── Footer ── */
+  .footer {
+    text-align:center; padding:2rem 2rem 3rem;
+    font-size:0.82rem; color:var(--text-muted);
+    border-top:1px solid var(--border); margin-top:1rem;
+  }
+  .footer strong { color:var(--text); font-weight:600; }
+
+  @media(max-width:640px) {
+    .hero { padding:3.5rem 1.3rem 3rem; }
+    .hero h1 { font-size:2rem; }
+    .hero-subtitle { font-size:1rem; }
+    .container { padding:2rem 1.2rem 3rem; }
+    .chapter-card { padding:0.75rem 1rem; }
+    .chapter-desc { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════ Hero ══════ -->
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-label">A Computational Toolkit</div>
+    <h1>The Efficient Researcher</h1>
+    <p class="hero-subtitle">Building an efficient, reproducible research workflow — from first principles, for researchers with little or no prior technical background.</p>
+    <p class="hero-author">By <strong>Anoop S Kumar</strong><br>Gulati Institute of Finance and Taxation, Thiruvananthapuram</p>
+    <a class="hero-cta" href="chapter-01-why-computational-literacy-matters.html">Start Reading →</a>
+  </div>
+</header>
+
+<!-- ══════ Content ══════ -->
+<div class="container">
+
+  <div class="intro">
+    <p>Eleven chapters teaching the computational habits and tools that support an efficient, reproducible research workflow. Each chapter is a single, self-contained, interactive HTML file — no installation, no build step, no dependencies. Just open it in a browser.</p>
+    <p>Every chapter follows the same format: the problem first, then the concept (usually with a real-world analogy), then hands-on practice, then a reference toolkit.</p>
+  </div>
+
+  <!-- Part I -->
+  <div class="part part-i">
+    <div class="part-header">
+      <span class="part-badge">Part I</span>
+      <span class="part-title">Foundations</span>
+    </div>
+    <div class="chapter-list">
+      <a class="chapter-card" href="chapter-01-why-computational-literacy-matters.html">
+        <span class="chapter-num">1</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Why Computational Literacy Matters</span>
+          <span class="chapter-desc">Making the case, before the how-to begins</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-02-command-line-basics.html">
+        <span class="chapter-num">2</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Command Line Basics</span>
+          <span class="chapter-desc">The foundation every later chapter leans on</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Part II -->
+  <div class="part part-ii">
+    <div class="part-header">
+      <span class="part-badge">Part II</span>
+      <span class="part-title">Working with Code &amp; Tools</span>
+    </div>
+    <div class="chapter-list">
+      <a class="chapter-card" href="chapter-03-version-control-git-github.html">
+        <span class="chapter-num">3</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Version Control with Git &amp; GitHub</span>
+          <span class="chapter-desc">Never lose work, never lose track of who changed what</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-04-using-apis.html">
+        <span class="chapter-num">4</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Using APIs</span>
+          <span class="chapter-desc">Pulling data straight into your workflow</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-05-environment-dependency-management.html">
+        <span class="chapter-num">5</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Environment &amp; Dependency Management</span>
+          <span class="chapter-desc">Why it worked yesterday and doesn't today</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Part III -->
+  <div class="part part-iii">
+    <div class="part-header">
+      <span class="part-badge">Part III</span>
+      <span class="part-title">Data Discipline</span>
+    </div>
+    <div class="chapter-list">
+      <a class="chapter-card" href="chapter-06-project-file-organization.html">
+        <span class="chapter-num">6</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Project &amp; File Organization</span>
+          <span class="chapter-desc">The third pillar of reproducibility</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-07-data-cleaning-documentation.html">
+        <span class="chapter-num">7</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Data Cleaning &amp; Documentation Habits</span>
+          <span class="chapter-desc">Making every judgment call recoverable</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-08-reproducible-analysis-pipelines.html">
+        <span class="chapter-num">8</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Reproducible Analysis Pipelines</span>
+          <span class="chapter-desc">One command, from raw data to final figure</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Part IV -->
+  <div class="part part-iv">
+    <div class="part-header">
+      <span class="part-badge">Part IV</span>
+      <span class="part-title">Modern Additions</span>
+    </div>
+    <div class="chapter-list">
+      <a class="chapter-card" href="chapter-09-automation.html">
+        <span class="chapter-num">9</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Automation</span>
+          <span class="chapter-desc">Letting a verified pipeline run itself</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Part V -->
+  <div class="part part-v">
+    <div class="part-header">
+      <span class="part-badge">Part V</span>
+      <span class="part-title">Pulling It Together</span>
+    </div>
+    <div class="chapter-list">
+      <a class="chapter-card" href="chapter-10-building-your-own-workflow.html">
+        <span class="chapter-num">10</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Building Your Own Efficient Workflow</span>
+          <span class="chapter-desc">Synthesis, not another new tool</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+      <a class="chapter-card" href="chapter-11-case-studies.html">
+        <span class="chapter-num">11</span>
+        <span class="chapter-info">
+          <span class="chapter-title">Case Studies</span>
+          <span class="chapter-desc">The whole toolkit, end to end</span>
+        </span>
+        <span class="chapter-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- How to use -->
+  <div class="how-to-use">
+    <h2>How to use these files</h2>
+    <p>Each <code>.html</code> file is fully self-contained — open it directly in any modern web browser. No internet connection is required to read them, though a couple of chapters include live demos that call real, free public APIs when online.</p>
+    <p>Several chapters follow the same illustrative example projects throughout — a fiscal connectedness study across Indian states, and a GST Council text-mining project — to show how the tools connect across chapters rather than existing in isolation.</p>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <strong>The Efficient Researcher</strong> · Anoop S Kumar · Gulati Institute of Finance and Taxation, Thiruvananthapuram
+</footer>
+
+</body>
+</html>
